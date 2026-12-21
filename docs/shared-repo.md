@@ -1,14 +1,14 @@
 # recallOps · Shared repository launch
 
-**Setup note** — F02 includes reconciling the existing lockfile mismatch before clean installation. See [issue #2](https://github.com/prasunjha12/recallops/issues/2).
+**Foundation accepted.** F01, F02 and F03 merged in order. [Status](status.md) records the verified SHA, open tickets and live gates. See [development](development.md) for setup and tests.
 
 **Repository baseline** — Read AGENTS.md, CONTRIBUTING.md and README.md first. Reuse the registered Jira global page, JavaScript, Forge UI Kit, src/index.js and src/frontend/index.jsx. Follow README for local Node 24. The manifest currently specifies nodejs26.x for deployed functions. Preserve the app ID and runtime. Use JavaScript validation and JSDoc contracts. Local previews use mocked UI Kit boundaries. Verify the native UI separately in Jira. Run npm run lint, forge lint and git diff --check before a PR. Include the required contributor trailers. The sprint times are planning estimates. Get the current base SHA and due time from your teammate.
 
 [Person 1](person-1.md) · [Person 2](person-2.md) · [Person 3](person-3.md) · [GitHub Issues](https://github.com/prasunjha12/recallops/issues)
 
-Start with F01. Each GitHub issue includes the agent prompt. Use the person and shared labels to filter the backlog.
+Start with Wave 2 using the dispatch template below. Each GitHub issue includes the agent prompt. Use the person and shared labels to filter the backlog.
 
-## First 15 minutes
+## Original kickoff checklist (historical)
 
 1. Person 1 confirms access for all teammates, shares the current main SHA and dispatches F01. C2 checks tooling and C3 reviews fixture coverage before editing.
 
@@ -17,7 +17,9 @@ Start with F01. Each GitHub issue includes the agent prompt. Use the person and 
 4. **Person 3** confirms the demo story, recording tools, public YouTube access, registered Devpost team and authorized representative. Prepare a sketch and seed walkthrough outside the repo. D is a copied document, A is the closed request, B is the warning. Agree which test records can be changed.
 5. **Everyone** agrees on one repo URL, owner names, review cutoff, permitted live operations and access windows. P1 distributes the pinned SHA and handoff files. Workers report only to their own person. The people route cross-team conflicts through P1.
 
-## Foundation merge order
+## Merge order
+
+The first three rows record the completed foundation sequence. Continue at the first nine-way wave.
 
 | When | Action and release condition |
 |---|---|
@@ -38,14 +40,14 @@ manifest.yml                F02   single Forge identity and resource wiring
 package.json + lockfile     F02   one root dependency set
 .env.example                F02   names only, ignored local values
 src/index.js                 F02   composition root, later P01/P05/R01
-src/frontend/index.jsx          F02   independent preview slots and production shell
-tools/base/                 F02   build and fixture preview commands
+src/frontend/index.jsx       F02   native production shell
+tools/base/                 F02   build, preview commands and independent slots
 fixtures/ + tools/fakes/    F03   deterministic data and mock adapters
 checks/<ID>/                each  replayable verification
 evidence/<ID>/              each  sanitized reports and references
 ```
 
-F02 documents local-only RO_SITE, RO_JUDGE_SITE, RO_PROJECT, RO_SPACE_ID, RO_SOURCE_ID, RO_OLD_VERSION, RO_COPY_ID, RO_CLOSED_KEY, RO_OPEN_KEY, RO_WARNING_KEY and RO_RUN. No API tokens in source, prompts or logs. Confirm authenticated Forge CLI and current supported runtime. Use the existing registered app only. P1 records actual endpoint scopes and approves dependency changes centrally.
+[.env.example](../.env.example) lists local-only RO_SITE, RO_JUDGE_SITE, RO_PROJECT, RO_SPACE_ID, RO_SOURCE_ID, RO_OLD_VERSION, RO_COPY_ID, RO_CLOSED_KEY, RO_OPEN_KEY, RO_WARNING_KEY and RO_RUN. No API tokens in source, prompts or logs. Confirm authenticated Forge CLI and current supported runtime. Use the existing registered app only. P1 records actual endpoint scopes and approves dependency changes centrally.
 
 ### Foundation acceptance from a separate clean clone
 
@@ -59,20 +61,25 @@ npm run typecheck
 npm run test:all
 npm run build
 npm run test:ui
+npm run lint
 ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint
+git diff --check
 npm run preview:fixtures
 ```
 
-The last command starts the preview. Open http://127.0.0.1:4173 and confirm the shell loads and each route can display its mock scenario or an isolated slot. The automated UI command must manage its own preview server when run in a clean checkout. Require nonzero test counts, zero failures, one app ID, no mock bindings in production and no untracked credentials. These commands are acceptance requirements for the future scaffold, not tests already run on an app.
+The last command starts the preview. Open http://127.0.0.1:4173 and confirm the shell loads and each route can display its mock scenario or an isolated slot. Playwright manages its own preview server. Stop the manual preview before running it. Require nonzero test counts, zero failures, one app ID, no mock bindings in production and no untracked credentials. The combined fixture replay passed. Verify native Jira separately with the authorized operator.
 
 ### Paste this dispatch message to both other owners
 
+Fill the remaining fields and check the base against the current dispatch before sending.
+
 ```text
 recallOps foundation accepted
-Repository <URL>    Branch main    Base SHA <SHA>    Contract <VERSION>
-Wave <WAVE>    Owner <PERSON>    Due <DATE AND TIME IST>
+Repository https://github.com/prasunjha12/recallops.git    Branch main
+Base SHA 969c2ae77adb2016fcd7d91613746f9fa5f72c1b    Contract v1
+Wave 2    Owner <PERSON>    Due <DATE AND TIME IST>
 Assigned IDs <ID → AGENT, ID → AGENT, ID → AGENT>
-Mode file <docs/modes.md or pending P01, fixtures only>
+Mode: fixtures only pending P01
 Approved live operator and scope <PERSON + ALIASES or none>
 Use one isolated checkout per ticket. Paste the matching prompt with its brief.
 Return one scoped PR per ticket, exact test output and sanitized proof.
@@ -248,4 +255,4 @@ Use fresh synthetic records per test, with disposable twins for probes. P1 confi
 3. Use fresh S/A/B/D for the full run. Select the old and current source, assign D, approve as above, reload and rescan twice. Confirm no additional public replies and D still pending. No internal text appears. Attempt early close and expect refusal. Correct D manually, verify the later version, then close. In manual source mode record a reviewer attestation and label it. If A remains blocked, keep it open and demonstrate closure on a separate resolved recall.
 4. Capture sanitized before/after IDs, public counts, screenshots, transcript, mode and build version. A duplicate, private leak, unauthorized operation, missing JSM read, unverified install or fabricated completion blocks release. Return the evidence to P1. Fix, replay and promote only when green.
 
-**Source links** — [Confluence shortlist, recallOps tab](https://one-atlas-h2m6w.atlassian.net/wiki/spaces/~712020c4868952a92644d79e31158f349e9a2e/pages/3113240/CODEGEIST+2026-+Ideas+Brainstorming) · [Codegeist challenge](https://codegeist2026.devpost.com/) · [Official rules](https://codegeist2026.devpost.com/rules) · [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/)
+**Source links** — [Codegeist challenge](https://codegeist2026.devpost.com/) · [Official rules](https://codegeist2026.devpost.com/rules) · [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/)

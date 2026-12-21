@@ -1,10 +1,10 @@
 # Person 2 · Backend, classification and independent verification
 
-**Setup note** — F02 includes reconciling the existing lockfile mismatch before clean installation. See [issue #2](https://github.com/prasunjha12/recallops/issues/2).
+**Wave 2** · F01–F03 merged. Use the [accepted baseline](status.md), [branch instructions](../CONTRIBUTING.md) and [development guide](development.md). Run `npm ci` on Node 24 and `npx playwright install chromium` for browser checks. Keep fixture mode until P01 confirms live modes.
 
 **Repository baseline** — Read AGENTS.md, CONTRIBUTING.md and README.md first. Reuse the registered Jira global page, JavaScript, Forge UI Kit, src/index.js and src/frontend/index.jsx. Follow README for local Node 24. The manifest currently specifies nodejs26.x for deployed functions. Preserve the app ID and runtime. Use JavaScript validation and JSDoc contracts. Local previews use mocked UI Kit boundaries. Verify the native UI separately in Jira. Run npm run lint, forge lint and git diff --check before a PR. Include the required contributor trailers. The sprint times are planning estimates. Get the current base SHA and due time from your teammate.
 
-**Your first move** — Confirm the synthetic test identities and disposable records. Ask P1 for the foundation SHA. While it is being prepared, have C4 inspect visibility and posting requirements, C5 check version retrieval and L1 label the examples from the fixture dictionary. Keep this preparatory work read-only. Dispatch B01/B02/B03 together once the SHA arrives.
+**Current assignments** — Dispatch C4 on B01, C5 on B02 and L1 on B03. Start with the [fixture dictionary](../fixtures/README.md). Exercise the second page of E and the redacted note in I before handing off reader and classifier results. Confirm synthetic identities and disposable records with P1.
 
 | Agent | Ticket order | Responsibility |
 |---|---|---|
@@ -28,7 +28,7 @@ Run each shared prompt once. C1 records R01, the independent verifier records R0
 
 ## Dispatch instructions
 
-Give each agent only the prompt for its current ticket and the shared brief below. Fill the base SHA, due time and mode. The individual ticket files in the ZIP include the brief already. Keep one active ticket per agent. Commands describe checks the worker must supply and run. A new ticket owns its named check files. A passing fixture test never certifies live behavior.
+Give each agent only the prompt for its current ticket and the shared brief below. Fill the base SHA, due time and mode. The linked GitHub issues include the brief. Keep one active ticket per agent. Commands describe checks the worker must supply and run. A new ticket owns its named check files. A passing fixture test never certifies live behavior.
 
 ## [B01](https://github.com/prasunjha12/recallops/issues/8) · Read JSM evidence and isolate the comment transport
 
@@ -561,4 +561,4 @@ Use fresh synthetic records per test, with disposable twins for probes. P1 confi
 3. Use fresh S/A/B/D for the full run. Select the old and current source, assign D, approve as above, reload and rescan twice. Confirm no additional public replies and D still pending. No internal text appears. Attempt early close and expect refusal. Correct D manually, verify the later version, then close. In manual source mode record a reviewer attestation and label it. If A remains blocked, keep it open and demonstrate closure on a separate resolved recall.
 4. Capture sanitized before/after IDs, public counts, screenshots, transcript, mode and build version. A duplicate, private leak, unauthorized operation, missing JSM read, unverified install or fabricated completion blocks release. Return the evidence to P1. Fix, replay and promote only when green.
 
-**Source links** — [Confluence shortlist, recallOps tab](https://one-atlas-h2m6w.atlassian.net/wiki/spaces/~712020c4868952a92644d79e31158f349e9a2e/pages/3113240/CODEGEIST+2026-+Ideas+Brainstorming) · [Codegeist challenge](https://codegeist2026.devpost.com/) · [Official rules](https://codegeist2026.devpost.com/rules) · [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/)
+**Source links** — [Codegeist challenge](https://codegeist2026.devpost.com/) · [Official rules](https://codegeist2026.devpost.com/rules) · [Forge distribution](https://developer.atlassian.com/platform/forge/distribute-your-apps/)
