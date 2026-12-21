@@ -14,3 +14,5 @@ Playwright · 0 successful assertions
 == npm run lint -> exit 0
 == npx eslint --ext .js,.jsx,.mjs checks/U03 src/frontend/review -> exit 0
 == git diff --check -> exit 0
+== forge lint (Shailesh, Node 24, p3/u03, npx @forge/cli) -> exit 0
+No issues found.

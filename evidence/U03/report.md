@@ -48,7 +48,7 @@ The preview's built-in `review` scenario only contains A, B and D. The acceptanc
 | `npm run test:ui` | 0 | 9 passed (F02 + U03), 229 successful assertions |
 | `npm run lint` and `eslint checks/U03 src/frontend/review` | 0 | clean |
 | `git diff --check` | 0 | clean |
-| `forge lint` | not run | needs a logged-in Forge account; run by the authorized operator |
+| `ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint` (Forge CLI via npx, Node 24, on `p3/u03`, run by Shailesh as app admin) | 0 | No issues found |
 
 The U03 check also passes on Node 22.23.5. Browser: preinstalled Chromium 158 build aliased for Playwright 1.66 because the Playwright download host was unreachable in this environment. Re-run locally with `npx playwright install chromium`.
 
@@ -79,5 +79,6 @@ npm run preview:fixtures   # then open http://127.0.0.1:4173/review and /checks/
 - **Integration (P05/U04):** on `/journey` the Actions feature appears both in its own panel and inside the review detail for actionable findings, because the review renders the injected `slots.actions`. If U04 loads data on mount, P05 may prefer one placement.
 - **Mock vs native:** the preview mock ignores `appearance`, `isSelected`, `space` and `shouldWrap`, so lozenges, section messages and the selected-row state look plain in the preview. A text *Selected* badge covers selection there. Verify native styling in Jira during R01.
 - **Permalinks** are not rendered as links because the preview mock has no `Link` component; ask P1 whether to add `Link` to the mock.
-- **Not done by the worker:** native UI check in Jira (needs a deploy by the authorized operator), `forge lint` (needs Forge login), and a hand-driven replay on port 4173 (replaced by the automated Playwright replay above). E, I and H were replayed on `/checks/U03/harness.html` because the preview `/review` route has no scenario containing them; A and B were replayed on `/review` itself.
+- **forge lint note:** running it created a personal Forge development environment named `test` for Shailesh's account (CLI prompt on first use). No deploy or install was made.
+- **Not done by the worker:** native UI check in Jira (needs a deploy by the authorized operator, after P05 wires the feature into the Jira page) and a hand-driven replay on port 4173 (replaced by the automated Playwright replay above). E, I and H were replayed on `/checks/U03/harness.html` because the preview `/review` route has no scenario containing them; A and B were replayed on `/review` itself.
 - No contract change requested.
