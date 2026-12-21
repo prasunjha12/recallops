@@ -26,7 +26,7 @@ In the printed directory, use the printed npm command and run `ATL_FORGE_ATTRIBU
 
 Confirm the exact Forge development environment by name and ID, Jira Cloud site by hostname and cloud ID, disposable project, app contributor, site admin and test actors. Coordinate the environment with Person 1 before replacing any running development build. Use a Jira user with a JSM agent seat as the agent and a licensed Jira user with no access to the synthetic requests as the restricted user. The restricted user must have enough Jira/app access to open the global page and exercise the denial. Confirm A and B share the project's agent role. Keep the Jira and Confluence records synthetic and disposable.
 
-In a private file outside Git, prepare the following shape for the encrypted `RECALLOPS_P01_CONFIG` Forge variable. Replace every example value. Keep `wiki` and the `delivery` entries absent until the corresponding target and operation are approved. A/B/J are the read scenarios. Twin keys refer to distinct records. Both approval entries are optional and independent.
+In a private file outside Git, prepare the following shape for the encrypted `RECALLOPS_P01_CONFIG` Forge variable. Replace every example value. For the initial agent-only replay, omit `restricted` until Person 1 confirms that account. Keep `wiki` and the `delivery` entries absent until the corresponding target and operation are approved. A/B/J are the read scenarios. Twin keys refer to distinct records. Both approval entries are optional and independent.
 
 ```json
 {

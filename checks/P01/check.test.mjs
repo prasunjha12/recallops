@@ -154,6 +154,17 @@ test('rejects production, different cloud/environment, unknown caller and forged
   equal(f.counters, { reads: 0, posts: 0, reservations: 0 });
 });
 
+test('agent-only configuration denies missing and unconfigured user identities', async () => {
+  const { restricted, ...agentOnly } = raw;
+  equal(readConfig(JSON.stringify(agentOnly)), agentOnly);
+  const f = fixture();
+  const before = { ...f.counters };
+  equal(await f.run(readAction, { config: agentOnly, context: { cloudId: context.cloudId } }), denial);
+  equal(await f.run(readAction, { config: agentOnly, context: { ...context, accountId: restricted } }), denial);
+  equal(f.counters, before);
+  equal((await f.run(readAction, { config: agentOnly })).data.role, 'agent');
+});
+
 test('agent evidence follows pagination, summarizes explicit capabilities and drops private bodies', async () => {
   const f = fixture();
   const result = await f.run(readAction);

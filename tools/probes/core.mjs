@@ -22,7 +22,8 @@ export function readConfig(raw) {
     return null;
   }
   if (!hasOnly(config, ['cloudId', 'environmentId', 'agent', 'restricted', 'project', 'targets', 'wiki', 'delivery']) ||
-      ![config.cloudId, config.environmentId, config.agent, config.restricted].every(validId) ||
+      ![config.cloudId, config.environmentId, config.agent].every(validId) ||
+      (config.restricted !== undefined && !validId(config.restricted)) ||
       config.agent === config.restricted || !/^[A-Z][A-Z0-9]{1,19}$/.test(config.project ?? '')) return null;
 
   const aliases = ['A', 'B', 'J', ...twinAliases];
@@ -294,7 +295,7 @@ export function createProbe({ jira, wiki, storage, nonce, now = Date.now }) {
     if (app?.environmentType !== 'DEVELOPMENT' || !config ||
         app.environmentAri?.environmentId !== config.environmentId || context?.cloudId !== config.cloudId) return failure('DENIED');
     const actor = context?.accountId;
-    if (actor !== config.agent && actor !== config.restricted) return failure('DENIED');
+    if (!validId(actor) || (actor !== config.agent && actor !== config.restricted)) return failure('DENIED');
 
     const readOnly = hasOnly(input, ['action']) && input.action === 'read';
     const race = hasOnly(input, ['action']) && input.action === 'storage';
