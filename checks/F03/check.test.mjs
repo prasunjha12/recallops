@@ -230,6 +230,7 @@ test('interrupted scan resumes only the matching run, and replay is side-effect 
   equal(complete.recall.coverage, 'complete');
   equal(finding(complete, 'E').state, 'corrected');
   equal(await success('scan', p.client.scan(command)), complete);
+  equal(await scan(p, 'run-1'), complete);
   equal(p.calls['Store.commit'], 1);
   const again = await scan(p, 'run-2');
   equal(again.recall.coverage, 'partial');
@@ -426,4 +427,114 @@ test('every independent preview is valid and reproducible with all counters init
     equal(p.calls, zero, scenario);
     equal(p.view, original, scenario);
   }
+});
+
+test('resuming a scan retains earlier unread targets and blocks both closure and sending', async () => {
+  for (const alias of ['B', 'A']) {
+    const p = fake('paging');
+    const selection = scope([alias]);
+    selection.requestKeys.unshift('unread');
+    await begin(p, selection);
+    const first = await scan(p, 'interrupted');
+    equal(first.recall.gaps, ['unread-0', 'interrupted']);
+    const reload = await success('get', p.client.get(examples.get));
+    const resumed = await scan(p, 'interrupted', reload);
+    equal(resumed.recall.gaps, ['unread-0']);
+    equal(resumed.recall.coverage, 'partial');
+    equal(resumed.nextCursor, undefined);
+    equal(await p.client.close(version(resumed)), failed('BLOCKED'));
+    if (alias === 'A') equal(await p.client.approve(approval(resumed)), failed('BLOCKED'));
+    equal(p.calls['Writer.publicReply'], 0);
+    equal((await scan(p, 'new-run')).recall.gaps, first.recall.gaps);
+  }
+});
+
+test('a competing decision invalidates the pending claim even when A stays ready', async () => {
+  const p = fake();
+  const { store } = p.services;
+  const claim = { context, ...version(p.view), findingId: 'A', requestKey: keys.A,
+    withdrawalId: JSON.stringify([source().oldText.toLowerCase(), '4.2']) };
+  const { claimId } = await success('Store.claim', store.claim(claim));
+  const assigned = await success('decide', p.client.decide(examples.decide));
+  equal(finding(assigned, 'A').state, 'ready');
+  const send = { context, claimId, requestKey: keys.A, replacement: source().replacement };
+  equal(await p.writer.publicReply(send), failed('DENIED'));
+  equal((await publicHistory(p)).length, 1);
+  const fresh = await success('Store.claim', store.claim({ ...claim, ...version(assigned) }));
+  equal(fresh.claimId === claimId, false);
+  equal(await p.writer.publicReply(send), failed('DENIED'));
+  const outdated = structuredClone(assigned);
+  outdated.recall.revision++;
+  equal(await store.commit({ context, expectedRevision: assigned.recall.revision,
+    view: outdated, claimId }), failed('DENIED'));
+  equal((await publicHistory(p)).length, 1);
+  const rescanned = await scan(p, 'refresh');
+  equal((await success('approve', p.client.approve(approval(rescanned)))).counts.posted, 1);
+  equal((await publicHistory(p)).length, 2);
+});
+
+test('a concurrent decision wins before approval can finish its history checks', async () => {
+  const p = fake();
+  const [approvalResult, assigned] = await Promise.all([
+    p.client.approve(examples.approve), success('decide', p.client.decide(examples.decide))
+  ]);
+  equal(approvalResult, failed('STALE'));
+  equal(p.calls['Writer.publicReply'], 0);
+  equal((await publicHistory(p)).length, 1);
+  equal((await success('approve', p.client.approve(approval(assigned)))).counts.posted, 1);
+  equal(p.calls['Writer.publicReply'], 1);
+});
+
+test('assignment and escalation cannot turn a blocked delivery into an exclusion', async () => {
+  const p = fake('blocked');
+  const blocked = await success('approve', p.client.approve(examples.approve));
+  const assigned = await success('decide', p.client.decide({
+    ...decision(blocked, 'A', 'assign'), assignee: 'editor'
+  }));
+  equal(finding(assigned, 'A').assignee, 'editor');
+  equal(await p.client.decide(decision(assigned, 'A', 'exclude')), failed('BLOCKED'));
+  const escalated = await success('decide', p.client.decide(decision(assigned, 'A', 'escalate')));
+  equal(await p.client.decide(decision(escalated, 'A', 'exclude')), failed('BLOCKED'));
+  equal((await publicHistory(p)).length, 1);
+});
+
+test('a claim from another installation cannot consume the local reservation', async () => {
+  const p = fake();
+  const q = fake('review', other);
+  const claim = { ...version(p.view), findingId: 'A', requestKey: keys.A, withdrawalId: 'same' };
+  const local = await success('Store.claim', p.services.store.claim({ ...claim, context }));
+  const foreign = await success('Store.claim', q.services.store.claim({ ...claim, context: other }));
+  const send = { context, requestKey: keys.A, replacement: source().replacement };
+  equal(await p.writer.publicReply({ ...send, ...foreign }), failed('DENIED'));
+  equal((await publicHistory(p)).length, 1);
+  await success('Writer.publicReply', p.writer.publicReply({ ...send, ...local }));
+  equal((await publicHistory(q, keys.A, other)).length, 1);
+});
+
+test('overlapping comment pages deduplicate evidence and fail closed on conflicting copies', () => {
+  const { matcher } = fake().services;
+  const args = { source: source(), scope: scope(), targetId: keys.A };
+  const [advice] = threads().get(keys.A)[0];
+  const match = evidence => matcher.classify({ ...args, evidence });
+  equal(match([advice, { ...advice }]), match([advice]));
+  equal(match([advice, { ...advice, authorRole: 'unknown' }]), failed('PARTIAL'));
+});
+
+test('a Store consumer recording a lost acknowledgment keeps its reservation across rescans', async () => {
+  const p = fake();
+  const { store } = p.services;
+  const view = p.view;
+  const claim = { context, ...version(view), findingId: 'A', requestKey: keys.A, withdrawalId: 'withdrawal' };
+  const { claimId } = await success('Store.claim', store.claim(claim));
+  const a = finding(view, 'A');
+  a.state = 'uncertain';
+  delete a.draft;
+  delete a.draftId;
+  view.counts.pending--;
+  view.counts.blocked++;
+  view.recall.revision++;
+  await success('Store.commit', store.commit({ context, expectedRevision: claim.revision, view, claimId }));
+  const next = await scan(p, 'unconfirmed');
+  equal(finding(next, 'A').state, 'uncertain');
+  equal(await store.claim({ ...claim, ...version(next) }), failed('BUSY'));
 });

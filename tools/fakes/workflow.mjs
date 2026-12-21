@@ -36,7 +36,10 @@ export function workflow({ context, scenario, guard, db, services, writer, now }
   let sequence = db.latest() ? 1 : 0;
   const completed = new Set();
   const runs = new Map();
-  if (scenario === 'paging') runs.set('recall-1', 'run-1');
+  if (scenario === 'paging') {
+    runs.set('recall-1', 'run-1');
+    completed.add(JSON.stringify(['recall-1', 'run-1', null]));
+  }
 
   /** @param {View} view @param {string} [targetId] */
   const access = (view, targetId) => auth.canReview({ context, scope: view.recall.scope,
@@ -71,7 +74,8 @@ export function workflow({ context, scenario, guard, db, services, writer, now }
       const targets = [...scope.requestKeys, ...scope.pageIds];
       const interrupt = scenario === 'paging' && !command.cursor && targets.length > 1;
       const batch = interrupt ? targets.slice(0, 1) : targets.slice(command.cursor ? 1 : 0);
-      recall.gaps = [];
+      // A resume skips the first batch, so it cannot clear that batch's read failures.
+      recall.gaps = command.cursor ? recall.gaps.filter(gap => gap !== 'interrupted') : [];
       delete view.nextCursor;
       for (const targetId of batch) {
         const read = scope.requestKeys.includes(targetId)
@@ -138,6 +142,7 @@ export function workflow({ context, scenario, guard, db, services, writer, now }
       const { claimId } = reservation.data;
       const permission = await access(view, requestKey);
       if (!permission.ok) return permission;
+      if (db.current(command.recallId)?.recall.revision !== command.revision) return fail('STALE');
       const sent = await writer.publicReply({ context, requestKey, replacement: source.replacement, claimId });
       if (!sent.ok && sent.error.code !== 'UNCERTAIN' && sent.error.code !== 'BLOCKED') return sent;
       clearDraft(finding);
@@ -169,10 +174,12 @@ export function workflow({ context, scenario, guard, db, services, writer, now }
     clearDraft(finding);
     switch (command.action) {
       case 'assign':
-        finding.state = 'assigned';
+        if (finding.state !== 'blocked') finding.state = 'assigned';
         finding.assignee = command.assignee;
         break;
-      case 'escalate': finding.state = 'escalated'; break;
+      case 'escalate':
+        if (finding.state !== 'blocked') finding.state = 'escalated';
+        break;
       case 'exclude': finding.state = 'excluded'; break;
       case 'confirm': prepare(view, finding); break;
       case 'verify': {

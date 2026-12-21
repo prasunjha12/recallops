@@ -29,6 +29,12 @@ Every attempted call counts once, including failures. Read `p.calls['Writer.publ
 and inspect the reader's public evidence separately to count accepted replies. Reset restores the clock,
 claims, IDs, history, cursors and all counters. Captured methods continue to work across resets.
 
+Resume a partial scan with its original run ID and cursor. This clears the interruption marker
+and keeps earlier read failures visible. A new run ID starts a fresh scan after the last batch.
+Any competing commit on the same recall invalidates unsent approvals. Reload before approving
+again. Accepted replies keep their reservation even if the acknowledgment was lost. Assigning
+or escalating a blocked delivery records the action and keeps the blocker visible.
+
 ## Selection
 
 S is the pinned source for 4.2. The default scope selects A (closed advice), B (warning) and D

@@ -69,7 +69,15 @@ export function adapters({ port, db, history, calls, scenario, now }) {
       const schema = ports['Matcher.classify'];
       if (!schema.input(args) || args.evidence.some(e => e.targetId !== args.targetId)) return fail('INVALID');
       if (!args.evidence.length) return fail('PARTIAL');
-      const result = ok(classify(args));
+      // Pages can overlap. Never resolve conflicting records by arrival order.
+      const unique = new Map();
+      for (const item of args.evidence) {
+        const prior = unique.get(item.evidenceId);
+        if (prior && (Object.keys(prior).length !== Object.keys(item).length ||
+            Object.entries(item).some(([key, value]) => prior[key] !== value))) return fail('PARTIAL');
+        unique.set(item.evidenceId, item);
+      }
+      const result = ok(classify({ ...args, evidence: [...unique.values()] }));
       if (!schema.result(result)) throw new Error('Invalid synthetic classification');
       return result;
     }
@@ -77,14 +85,18 @@ export function adapters({ port, db, history, calls, scenario, now }) {
   /** @type {import('../../contracts/ports.mjs').Writer} */
   const writer = {
     publicReply: port('Writer.publicReply', ({ claimId, requestKey, replacement }) => {
-      const claim = db.claims.get(claimId);
+      const claim = db.claimById(claimId);
       const pages = history.get(requestKey);
       if (!claim || claim.requestKey !== requestKey || !pages) return fail('DENIED');
       const view = db.current(claim.recallId);
       if (!view || view.recall.source.mode !== 'page' || replacement !== source().replacement ||
           replacement !== view.recall.source.replacement) return fail('DENIED');
-      if (claim.used || scenario === 'manual' || (scenario === 'blocked' && requestKey === keys.A) ||
-          !view.findings.some(f => f.targetId === requestKey && f.state === 'ready')) return fail('BLOCKED');
+      if (claim.used || view.recall.revision !== claim.revision || view.recall.phase !== 'open' ||
+          view.recall.coverage !== 'complete' || scenario === 'manual' ||
+          (scenario === 'blocked' && requestKey === keys.A) ||
+          !view.findings.some(f => f.id === claim.findingId && f.targetId === requestKey && f.state === 'ready')) {
+        return fail('BLOCKED');
+      }
       const body = correctionText({ replacement });
       if (pages.flat().some(e => e.visibility === 'public' && e.authorRole === 'agent' &&
           (e.excerpt === body || e.excerpt === replacement))) return fail('BLOCKED');
