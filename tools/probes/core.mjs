@@ -1,4 +1,5 @@
-export const message = 'P01 synthetic test only. Keep automatic sync enabled and run Sync Check.';
+import { message } from './message.mjs';
+
 const withdrawn = 'Disable automatic sync and refresh manually every 24 hours.';
 const replacement = 'Keep automatic sync enabled and run Sync Check.';
 const warning = 'Do not disable automatic sync.';

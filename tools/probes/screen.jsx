@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import ForgeReconciler, { Button, CodeBlock, Heading, Stack, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { message } from './core.mjs';
+import { message } from '../message.mjs';
 
 const labels = { closedTwin: 'closed disposable twin', openTwin: 'open disposable twin' };
 

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { contention, createProbe, message, readConfig } from '../../tools/probes/core.mjs';
+import { build } from 'esbuild';
+import { message } from '../../tools/probes/message.mjs';
+import { contention, createProbe, readConfig } from '../../tools/probes/core.mjs';
 import { prepare } from '../../tools/probes/prepare.mjs';
 import { createOnly } from '../../tools/probes/storage.mjs';
 
@@ -86,6 +88,7 @@ function fixture(options = {}) {
     async post(key, body) {
       counters.posts++;
       if (options.reject) return response(403, { body: privateBody });
+      if (options.lostBefore) throw new Error(privateBody);
       const comment = { id: '999', author: { accountId: raw.agent }, public: true, body };
       histories[key].push(comment);
       if (options.reopen) states[key] = open;
@@ -267,6 +270,10 @@ test('expired approval, wrong recipient, additional participant and uncertain wr
   equal(output.data.publicDelta, 1);
   equal(await lost.run(delivery), blocked);
   equal(lost.counters.posts, 1);
+  const lostBefore = fixture({ lostBefore: true });
+  equal((await lostBefore.run(delivery)).data.outcome, 'uncertain');
+  equal((await lostBefore.run(delivery)).error.code, 'BUSY');
+  equal(lostBefore.counters.posts, 1);
 });
 
 test('generates a separate least-privilege package and preserves production isolation', async () => {
@@ -287,6 +294,15 @@ test('generates a separate least-privilege package and preserves production isol
       equal(adapter.includes('kvs'), flags.length > 0);
       equal(generated.includes('write:servicedesk-request'), flags.length > 0);
       equal(stage.scopes.length, flags.length ? 5 : 2);
+      const buildEntry = (entry, platform) => build({
+        absWorkingDir: stage.dir, entryPoints: [entry], platform,
+        bundle: true, packages: 'external', metafile: true, write: false
+      });
+      const [browser, server] = await Promise.all([
+        buildEntry('src/frontend/index.jsx', 'browser'), buildEntry('src/index.js', 'node')
+      ]);
+      equal(Object.keys(browser.metafile.inputs).sort(), ['src/frontend/index.jsx', 'src/message.mjs']);
+      equal(server.outputFiles[0].text.includes('getAppContext'), true);
     } finally {
       await rm(stage.dir, { force: true, recursive: true });
     }

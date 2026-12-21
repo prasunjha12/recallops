@@ -42,6 +42,7 @@ export async function prepare(args = []) {
       writeFile(join(dir, 'manifest.yml'), manifest),
       writeFile(join(dir, 'package.json'), JSON.stringify(pkg, null, 2) + '\n'),
       copyFile(new URL('package-lock.json', root), join(dir, 'package-lock.json')),
+      copyFile(new URL('message.mjs', sources), join(dir, 'src/message.mjs')),
       copyFile(new URL('core.mjs', sources), join(dir, 'src/core.mjs')),
       ...(storage ? [copyFile(new URL('storage.mjs', sources), join(dir, 'src/storage.mjs'))] : []),
       copyFile(new URL('resolver.js', sources), join(dir, 'src/index.js')),
