@@ -6,6 +6,8 @@
 | Result | **PASS** (fixture transport only) |
 | Base | `main` 47272ad4dff43d922fb760d82c3149a74c93aaf6 |
 | Branch | `p2/b01` |
+| Result SHA | 9c7aa783172d4d959a8d1105459e19a1e7bb6558 (code and checks; later commits only update evidence) |
+| PR | https://github.com/prasunjha12/recallops/pull/35 |
 | Mode | Fixtures only. Synthetic JSM-shaped bodies through a fake transport. No tenant, live reads, writes, installs or deploys |
 | Fixture version | v1 (`fixtures/v1.mjs` threads) |
 
@@ -50,7 +52,7 @@ No contracts, dependencies, lockfile, manifest, resolvers or wiring changed. `sr
 | `npm run build` | 0 | compiled |
 | `npm run test:ui` | 0 | 3 passed, 119 assertions |
 | `npm run lint`, `eslint src/jsm checks/B01`, `git diff --check` | 0 | clean |
-| `forge lint` | pending | needs a Forge login; Shailesh (app admin) to run on `p2/b01` |
+| `ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint` | 0 | No issues found. Run by Shailesh (app admin) on macOS, branch `p2/b01` at 9c7aa78 |
 
 **Mutation check (run, not committed):**
 - Making internal evidence keep a body fails 7 tests.

@@ -18,3 +18,7 @@ Playwright · 119 successful assertions
 == npm run lint -> exit 0
 == npx eslint --ext .js,.jsx,.mjs src/jsm checks/B01 -> exit 0
 == git diff --check -> exit 0
+
+$ ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint   (run by Shailesh on macOS, p2/b01 at 9c7aa78)
+No issues found.
+exit 0
