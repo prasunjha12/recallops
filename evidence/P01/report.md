@@ -3,7 +3,7 @@
 [Issue #4](https://github.com/prasunjha12/recallops/issues/4) · `p1/p01` · 22 Dec 2026 IST · contract v1 · synthetic fixtures v1
 
 - **PASS** for the local implementation and clean checkout replay.
-- **BLOCKED** for a live mode decision. Person 1 approved development replay in principle. Exact development environment, disposable site and scope selection are pending. Storage mutations, twin replies and production sharing require separate approvals.
+- **BLOCKED** for a live mode decision. The read-only development probe is installed and the synthetic requests are seeded. The configured agent replay is pending. Storage mutations, twin replies and production sharing require separate approvals.
 - Approved base `47272ad4dff43d922fb760d82c3149a74c93aaf6`.
 - Tested implementation `c32168e4093eb345cd4156379c37209b648047b8`. The following evidence commit adds this report and synthetic browser captures.
 - [Mode record](../../docs/modes.md) · [Operator replay](../../tools/probes/README.md)
@@ -46,7 +46,7 @@ The [dashboard](fixture-dashboard.png) opened with Review selected and all 19 co
 | Delivery | Concurrent mock approvals made one POST and produced a matching public ID and count increase of one. Tests covered reopening, rejection, additional participants, incorrect/expired approval and lost acknowledgment with no repeat POST. | Separately authorize the exact fixed message and recipient on each disposable twin. Confirm status and public ID against JSM and its automations. |
 | Distribution | The clean Jira shell has no license declaration. Documentation identifies production, app sharing and site-admin prerequisites. | Person 1 must inspect Developer Console eligibility and authorize any production or sharing change separately. External installation remains a distinct R02 gate. |
 
-No target-specific requests, writes, consent, deployments, installs or sharing changes were performed. Local fixtures cannot select a live mode. The live JSM and delivery gates and external installation remain blocked. Source, author, storage and search are pending. The production baseline greeting resolver still logs its invocation context. P02/P05 need to review that path before release.
+The clean replay above preceded the approved development deployment and fixture setup described below. Local fixtures cannot select a live mode. The live JSM and delivery gates and external installation remain blocked. Source, author, storage and search are pending. The production baseline greeting resolver still logs its invocation context. P02/P05 need to review that path before release.
 
 Fixture-backed work can continue against the frozen interfaces. P03 and B04 need live create-only results before automated delivery. P04, B04, B06, U04 and U06 can prepare the documented fallback but need a signed mode record for live behavior. P05 and release tickets remain gated.
 
@@ -62,3 +62,18 @@ Fixture-backed work can continue against the frozen interfaces. P03 and B04 need
 Clone `p1/p01` into a separate directory and detach at the tested SHA above. Use Node 24, the authenticated Forge CLI and an available port 4173. Run the commands in the verification table from the clone root. Playwright manages its own server. To reproduce the denial screenshot, open the fixture Review route, select **Denied**, then click **Read latest**. Compare the counters with the screenshot and check the build ID in `dist/build-id.txt`. Run `git diff --check 47272ad4dff43d922fb760d82c3149a74c93aaf6...HEAD` and compare the result paths to the scope list.
 
 Use the [operator runbook](../../tools/probes/README.md) to generate the local development overlay and review the selected scopes. Record native live checks separately after Person 1 confirms the targets and performs the authorized operations.
+
+## Development replay, 22 Dec 2026 IST
+
+Person 1 approved the disposable Jira site and Forge `development` environment, then authorized creating a test project and seeding the three synthetic Jira Service Management requests. Jira confirmed a new team-managed service project with restricted request channel access. The acting test account was the reporter and the three requests had empty participant lists at creation. No correction delivery trial was run.
+
+| Alias | Seeded state |
+|---|---|
+| A | Transitioned to Done after one synthetic public advice comment and two internal notes. Three comments make a second page possible with the probe limit of two. |
+| B | Open with one synthetic public warning. |
+| J | Open with one synthetic public advice comment. |
+
+- The deployed implementation is `1c0a92df4c33278a5bb6859efc289f2e2948b091`. After the original clean replay, the probe gained an agent-only configuration and the generated read-only resolver stopped triggering a Forge lint rule for an unused storage binding. The named P01 suite passed 9 tests and 138 assertions. The agent-only check rejects unidentified and unconfigured callers.
+- Authenticated Forge lint passed for the two-scope package. Initial `forge deploy` and `forge install` exited 0. The signed-in Chrome session rendered the native P01 heading and **Run access and read checks** after the initial `2.0.0` install.
+- `forge variables set` with encrypted stdin exited 0 and bound the synthetic targets to the development environment and designated agent. The redeploy exited 0 at `2.1.0`. `forge install list --json` still showed the approved Jira development install on major version 2. The installation granted only `read:servicedesk-request` and `read:jira-work`.
+- Chrome control became unavailable to this chat before invocation of the configured probe. Live comment visibility, author attribution, request pagination and bounded JQL results are therefore outstanding. The restricted actor is unconfigured. Confluence, live KVS, twin delivery and distribution decisions remain pending or blocked as recorded in the mode record.
