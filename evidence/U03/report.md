@@ -6,6 +6,8 @@
 | Result | **PASS** (fixtures only) |
 | Base | `main` 47272ad4dff43d922fb760d82c3149a74c93aaf6 (Merge PR #28) |
 | Branch | `p3/u03` |
+| Result (tested) SHA | `36b1144226` code commit, same file content as the tested snapshot; later commits on this branch change only this report |
+| PR | [#32](https://github.com/prasunjha12/recallops/pull/32) |
 | Mode | Fixtures only, v1 fakes (`tools/fakes/index.mjs`). No live tenant, writes, installs or deploys |
 | Fixture version | v1 (`fixtures/v1.mjs`) |
 
@@ -77,4 +79,5 @@ npm run preview:fixtures   # then open http://127.0.0.1:4173/review and /checks/
 - **Integration (P05/U04):** on `/journey` the Actions feature appears both in its own panel and inside the review detail for actionable findings, because the review renders the injected `slots.actions`. If U04 loads data on mount, P05 may prefer one placement.
 - **Mock vs native:** the preview mock ignores `appearance`, `isSelected`, `space` and `shouldWrap`, so lozenges, section messages and the selected-row state look plain in the preview. A text *Selected* badge covers selection there. Verify native styling in Jira during R01.
 - **Permalinks** are not rendered as links because the preview mock has no `Link` component; ask P1 whether to add `Link` to the mock.
+- **Not done by the worker:** native UI check in Jira (needs a deploy by the authorized operator), `forge lint` (needs Forge login), and a hand-driven replay on port 4173 (replaced by the automated Playwright replay above). E, I and H were replayed on `/checks/U03/harness.html` because the preview `/review` route has no scenario containing them; A and B were replayed on `/review` itself.
 - No contract change requested.
