@@ -69,3 +69,7 @@ build/
 coverage/
 .cache/
 .eslintcache
+
+# Local browser replays
+playwright-report/
+test-results/
