@@ -1,16 +1,16 @@
-# P01 · Person 1 / C1 · Live verification blocked
+# P01 · Person 1 / C1 · Jira access verified, other live gates pending
 
 [Issue #4](https://github.com/prasunjha12/recallops/issues/4) · `p1/p01` · 22 Dec 2026 IST · contract v1 · synthetic fixtures v1
 
 - **PASS** for the local implementation and clean checkout replay.
-- **BLOCKED** for a live mode decision. The read-only development probe is installed and the synthetic requests are seeded. The configured live agent replay passed. The restricted-user replay failed its Jira access-denial criterion. Storage mutations, twin replies and production sharing require separate approvals.
+- **PASS** for native Jira access on the three synthetic fixtures. The agent baseline and private-space restricted replay passed. Storage, delivery and release remain outside this approval.
 - Approved base `47272ad4dff43d922fb760d82c3149a74c93aaf6`.
 - Tested implementation `c32168e4093eb345cd4156379c37209b648047b8`. The following evidence commit adds this report and synthetic browser captures.
 - [Mode record](../../docs/modes.md) · [Operator replay](../../tools/probes/README.md)
 
 ## Verification
 
-The clean checkout started at the tested implementation SHA with no dependencies. Node was 24.24.0, npm 11.21.3, Forge CLI 16.2.0, Vitest 5.1.2, Playwright 1.66.1 and Chromium 161.0.8219.4. Forge runtime `nodejs26.x` is declared in the manifest. Native execution is pending.
+The clean checkout started at the tested implementation SHA with no dependencies. Node was 24.24.0, npm 11.21.3, Forge CLI 16.2.0, Vitest 5.1.2, Playwright 1.66.1 and Chromium 161.0.8219.4. Forge runtime `nodejs26.x` is declared in the manifest. Native execution is documented below.
 
 | Command | Exit | Observed |
 |---|---:|---|
@@ -46,7 +46,7 @@ The [dashboard](fixture-dashboard.png) opened with Review selected and all 19 co
 | Delivery | Concurrent mock approvals made one POST and produced a matching public ID and count increase of one. Tests covered reopening, rejection, additional participants, incorrect/expired approval and lost acknowledgment with no repeat POST. | Separately authorize the exact fixed message and recipient on each disposable twin. Confirm status and public ID against JSM and its automations. |
 | Distribution | The clean Jira shell has no license declaration. Documentation identifies production, app sharing and site-admin prerequisites. | Person 1 must inspect Developer Console eligibility and authorize any production or sharing change separately. External installation remains a distinct R02 gate. |
 
-The clean replay above preceded the approved development deployment and fixture setup described below. Local fixtures cannot select a live mode. The live JSM and delivery gates and external installation remain blocked. Source, author, storage and search are pending. The production baseline greeting resolver still logs its invocation context. P02/P05 need to review that path before release.
+The clean replay above preceded the approved development deployment and fixture setup described below. Local fixtures cannot select a live mode. See the dated live results below and the mode record for current decisions. The production baseline greeting resolver still logs its invocation context. P02/P05 need to review that path before release.
 
 Fixture-backed work can continue against the frozen interfaces. P03 and B04 need live create-only results before automated delivery. P04, B04, B06, U04 and U06 can prepare the documented fallback but need a signed mode record for live behavior. P05 and release tickets remain gated.
 
@@ -86,7 +86,7 @@ Person 1 approved the disposable Jira site and Forge `development` environment, 
 
 All three reads returned `ok: true`, zero unknown public authors and no test reply. Enhanced Jira JQL returned A, B and J across two pages. The result included no internal note body. The wiki result was null, storage was false and the delivery action list was empty.
 
-Restricted-user denial, Confluence, live KVS, twin delivery and distribution still require evidence or an approved fallback as recorded in the mode record.
+At this stage, restricted-user denial was still pending.
 
 ### Restricted-user replay, 22 Dec 2026 IST
 
@@ -98,4 +98,22 @@ The encrypted development configuration added a second, distinct actor for the s
 | B | 200 | 200 | Failed |
 | J | 200 | 200 | Failed |
 
-The probe returned `ok: true` for the completed invocation with `role: "restricted"` and `denied: false`. Both Jira reads use Forge `asUser()`. The result discloses per-endpoint status and denial flags only. The actual internal access level and permission grant for this actor remain unverified. Restricted customer channel access is separate from Jira internal access. Review the service space's Access settings and role grants before retesting. The full live access gate stays blocked. [Atlassian service space access guidance](https://support.atlassian.com/jira-service-management-cloud/docs/manage-how-people-access-your-team-managed-service-space/)
+The probe returned `ok: true` for the completed invocation with `role: "restricted"` and `denied: false`. Both Jira reads use Forge `asUser()`. The result discloses per-endpoint status and denial flags only. The original actor’s individual grants were not isolated. Restricted customer channel access is separate from Jira internal access. This run failed the access gate. [Atlassian service space access guidance](https://support.atlassian.com/jira-service-management-cloud/docs/manage-how-people-access-your-team-managed-service-space/)
+
+### Private-space restricted replay, 22 Dec 2026 IST
+
+Jira showed Open internal access despite a restricted customer channel. The approved change to Private was saved and verified. A dedicated standard Jira user had no admin role, agent seat or explicit space membership. Both actor and access setting changed, so this replay does not isolate the original cause.
+
+The development package matched the default probe source and manifest at `12126e7`. Forge lint passed. The encrypted configuration retained the agent and A/B/J targets and replaced the restricted actor. Development `2.3.0` retained only `read:servicedesk-request` and `read:jira-work`. The native page opened and returned `ok: true`, `role: "restricted"` and `denied: true`.
+
+| Alias | Request HTTP | Comments HTTP | Denial flags |
+|---|---:|---:|---|
+| A | 403 | 200, empty final page | Both true |
+| B | 403 | 200, empty final page | Both true |
+| J | 403 | 200, empty final page | Both true |
+
+The probe accepts a 200 comment response only with an empty values array, zero size, zero start and a final page. The earlier agent baseline on `2.1.0` saw 3, 1 and 1 comments respectively. All six checks passed for this restricted actor. No storage, delivery or release operation was run.
+
+### Validation after the private-space replay
+
+Node 24 passed the P01 check (9 tests), typecheck, test:all (48 Node and 3 Vitest tests), build, test:ui (3 tests), npm lint and diff checks. The disposable two-scope package passed Forge lint. Root `forge lint` exited nonzero with one `MAJOR_VERSION_RULE` approval request for a scope change, zero errors and zero warnings. The root manifest is unchanged from the approved base and omits both development probe scopes. No major version approval or release deployment was made.
