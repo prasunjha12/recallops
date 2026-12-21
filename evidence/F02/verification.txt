@@ -1,0 +1,244 @@
+C2 / F02 / v1 fixture-only replay / 22 Dec 2026 IST
+Node v24.24.0 / npm 11.21.3 / Forge CLI 16.2.0
+Local checkout with staged implementation, selected lines
+$ npm ci
+added 526 packages, and audited 527 packages in 15s
+found 0 vulnerabilities
+exit 0
+$ npx playwright install chromium
+exit 0
+$ node --test checks/F01/check.test.mjs
+F01 v1 · 351 assertions passed · synthetic inputs only
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+exit 0
+$ node --test checks/F02/check.test.mjs
+F02 v1 · 177 assertions · fixtures only
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+exit 0
+$ npm run typecheck
+exit 0
+$ npm run test:all
+F01 v1 · 351 assertions passed · synthetic inputs only
+F02 v1 · 177 assertions · fixtures only
+ℹ tests 17
+ℹ pass 17
+ℹ fail 0
+      Tests  3 passed (3)
+exit 0
+$ npm run build
+Forge UI Kit and resolver compiled. Build ID edef4f44a327c3ff3fdee57aa9ec3405c45822645a86727a65cd57329931481d
+exit 0
+$ npm run test:ui
+Chromium 161.0.8219.4 {"error":0,"warning":0,"pageError":0,"external":0,"canary":0,"info":1,"debug":2}
+Chromium 161.0.8219.4 {"error":0,"warning":0,"pageError":0,"external":0,"canary":0,"info":6,"debug":12}
+Chromium 161.0.8219.4 {"error":0,"warning":0,"pageError":0,"external":0,"canary":0,"info":1,"debug":2}
+Playwright · 121 successful assertions
+exit 0
+$ npm run lint
+exit 0
+$ ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint
+No issues found.
+exit 0
+$ git diff --check
+exit 0
+
+Separate clean clone at 0a4e1ddc84c1ca37780f5688acd4807f608577ad
+Process IDs and absolute checkout path removed. Browser events counted without message bodies.
+Forge CLI version
+16.2.0
+
+$ npm ci
+npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+npm warn deprecated @humanwhocodes/config-array@0.13.0: Use @eslint/config-array instead
+npm warn deprecated rimraf@3.0.2: Rimraf versions prior to v4 are no longer supported
+npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+npm warn deprecated @humanwhocodes/object-schema@2.0.3: Use @eslint/object-schema instead
+npm warn deprecated eslint@8.57.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 526 packages, and audited 527 packages in 16s
+
+64 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn install-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)
+npm warn install-scripts   iframe-resizer@4.4.5 (postinstall: node bin/post.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+exit 0
+
+$ npx playwright install chromium
+BEWARE: your OS is not officially supported by Playwright; downloading fallback build for ubuntu24.04-x64.
+BEWARE: your OS is not officially supported by Playwright; downloading fallback build for ubuntu24.04-x64.
+BEWARE: your OS is not officially supported by Playwright; downloading fallback build for ubuntu24.04-x64.
+exit 0
+
+$ node --test checks/F01/check.test.mjs
+F01 v1 · 351 assertions passed · synthetic inputs only
+✔ seven named methods and strict request and response envelopes (4.268678ms)
+✔ start pins versions, validates UTC [from,to), caps and manual provenance (1.497677ms)
+✔ approval allows only current IDs, rejects identity and arbitrary text (1.165184ms)
+✔ strict DTOs guard visibility, provenance, template, references, counts and events (1.623386ms)
+✔ decision guards keep copies open and require public provenance for confirmation (0.991554ms)
+✔ close requires complete coverage and terminal findings, closed recalls are immutable (5.625679ms)
+✔ each adapter validates its input, success shape and declared errors (2.753185ms)
+✔ preview routes and call counters are stable and unique (0.725665ms)
+✔ all 23 owners and paths match the shared brief with only sequenced overlaps (3.307709ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92.286697
+exit 0
+
+$ node --test checks/F02/check.test.mjs
+✔ single approved Forge identity and native entry points (1.880296ms)
+✔ all routes and scenario names are known, arbitrary input never selects a module (0.201476ms)
+✔ CreateFakes receives exactly the v1 options and starts with a valid client and zero counts (3.608097ms)
+✔ temporary snapshots distinguish reading, paging, blocked, uncertain and verified states (1.122937ms)
+✔ each client and port counts once, including failures, with no implicit writer call (0.940314ms)
+✔ reset restores time, snapshot and counters independently (1.946723ms)
+✔ read errors and rejected promises refresh the display without accidental retries (0.757223ms)
+F02 v1 · 177 assertions · fixtures only
+✔ production compiles both native entries and refuses development dependencies (21.527061ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 233.941882
+exit 0
+
+$ npm run typecheck
+
+> jira-global-page-ui-kit@1.1.56-next.7 typecheck
+> tsc -p tools/base/tsconfig.json
+
+exit 0
+
+$ npm run test:all
+
+> jira-global-page-ui-kit@1.1.56-next.7 test:all
+> node --test --test-isolation=none "checks/*/*.test.mjs" && vitest run
+
+✔ seven named methods and strict request and response envelopes (4.536273ms)
+✔ start pins versions, validates UTC [from,to), caps and manual provenance (0.735547ms)
+✔ approval allows only current IDs, rejects identity and arbitrary text (1.440173ms)
+✔ strict DTOs guard visibility, provenance, template, references, counts and events (3.302115ms)
+✔ decision guards keep copies open and require public provenance for confirmation (1.441754ms)
+✔ close requires complete coverage and terminal findings, closed recalls are immutable (3.194814ms)
+✔ each adapter validates its input, success shape and declared errors (2.270474ms)
+✔ preview routes and call counters are stable and unique (0.414608ms)
+✔ all 23 owners and paths match the shared brief with only sequenced overlaps (2.041948ms)
+✔ single approved Forge identity and native entry points (0.434783ms)
+✔ all routes and scenario names are known, arbitrary input never selects a module (0.238716ms)
+✔ CreateFakes receives exactly the v1 options and starts with a valid client and zero counts (4.377405ms)
+✔ temporary snapshots distinguish reading, paging, blocked, uncertain and verified states (0.966947ms)
+✔ each client and port counts once, including failures, with no implicit writer call (0.820583ms)
+✔ reset restores time, snapshot and counters independently (0.755643ms)
+✔ read errors and rejected promises refresh the display without accidental retries (0.64152ms)
+✔ production compiles both native entries and refuses development dependencies (23.257225ms)
+F01 v1 · 351 assertions passed · synthetic inputs only
+F02 v1 · 177 assertions · fixtures only
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 226.884401
+
+ RUN  v5.1.2 <checkout>
+
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  00:19:30
+   Duration  337ms (transform 61%, import 23%, tests 13%, worker 3%)
+
+exit 0
+
+$ npm run build
+
+> jira-global-page-ui-kit@1.1.56-next.7 build
+> node tools/base/build.mjs
+
+Forge UI Kit and resolver compiled. Build ID edef4f44a327c3ff3fdee57aa9ec3405c45822645a86727a65cd57329931481d
+exit 0
+
+$ npm run test:ui
+
+> jira-global-page-ui-kit@1.1.56-next.7 test:ui
+> playwright test
+
+[WebServer] (node) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+Chromium 161.0.8219.4 {"error":0,"warning":0,"pageError":0,"external":0,"canary":0,"info":1,"debug":2}
+  ✓  1 [chromium] › checks/F02/preview.spec.mjs:32:1 › root opens with the v1 scenario selector and 19 distinct zero counters (537ms)
+Chromium 161.0.8219.4 {"error":0,"warning":0,"pageError":0,"external":0,"canary":0,"info":6,"debug":12}
+  ✓  2 [chromium] › checks/F02/preview.spec.mjs:45:1 › direct routes and journey show independent component slots (1.3s)
+Chromium 161.0.8219.4 {"error":0,"warning":0,"pageError":0,"external":0,"canary":0,"info":1,"debug":2}
+  ✓  3 [chromium] › checks/F02/preview.spec.mjs:57:1 › scenario changes, read results, history navigation and reset share the correct session (1.1s)
+
+  3 passed (4.8s)
+Playwright · 121 successful assertions
+exit 0
+
+$ npm run lint
+
+> jira-global-page-ui-kit@1.1.56-next.7 lint
+> eslint --ext .js,.jsx,.mjs src contracts tools/base checks/F02 *.config.mjs
+
+exit 0
+
+$ ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint
+The linter checks the app code for known errors. Warnings are issues you should fix, but they won't stop the app code from building.
+Press Ctrl+C to cancel.
+
+No issues found.
+
+exit 0
+
+$ git diff --check
+exit 0
+jira-global-page-ui-kit@1.1.56-next.7 <checkout>
+├── @forge/bridge@7.5.1-next.6
+├── @forge/react@12.6.2-next.1
+├── @forge/resolver@2.0.2
+├── @playwright/test@1.66.1
+├── @types/node@24.0.10
+├── @types/react-dom@18.3.7
+├── @types/react@18.3.33
+├── esbuild@0.28.2
+├── eslint-plugin-react-hooks@4.6.2
+├── eslint@8.57.1
+├── react-dom@18.3.1
+├── react@18.3.1
+├── typescript@5.9.2
+├── vite@8.4.5
+└── vitest@5.1.2
+
+b497ed0bacde17b07982691717447acb0e4aa7f38dc2c1f62f9b419995521371  dist/build-id.txt
+b9503046499011fca05f0c5f6091cda4596463ec62bf1831eae9342381e39eba  dist/frontend.mjs
+00688c36539f499b762ddaa62d62709dbc01c70feabb4752a331e3411335cb75  dist/resolver.cjs
+09d95a9be1eea5d40b89d1e901a90710b034df814bc84b727a918a23b1b7370b  test-results/F02-preview-direct-routes--ea74d-independent-component-slots-chromium/journey.png
+3aea4697f2378191b0ad87f834e2326a359526c192b9c44459d0b1072dd7220c  test-results/F02-preview-root-opens-wit-92704-d-19-distinct-zero-counters-chromium/dashboard.png
+ddf01ac2791c6509b7f07969950e162c64a554314088a223814411066bf15a21  test-results/F02-preview-scenario-chang-13733-t-share-the-correct-session-chromium/denied.png
+## p1/f02...origin/p1/f02
+Tue Dec 22 00:19:43 IST 2026
