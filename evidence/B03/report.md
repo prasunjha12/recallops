@@ -3,9 +3,11 @@
 | Field | Value |
 |---|---|
 | ID / owner | B03 · Person 2 (L1, run by Claude Code for Shailesh) |
-| Result | **PASS** on synthetic fixtures. `forge lint` pending, see below |
+| Result | **PASS** on synthetic fixtures |
 | Base | `main` 47272ad4dff43d922fb760d82c3149a74c93aaf6 |
 | Branch | `p2/b03` |
+| Result SHA | cb149232d452f97a2203c2013b2a8ba2d21b33fd (code and checks; later commits only update evidence) |
+| PR | https://github.com/prasunjha12/recallops/pull/36 |
 | Mode / fixtures | Fixtures only · v1. No tenant, model calls, live reads, writes, installs or deploys |
 
 ## Files changed (all in the exclusive scope)
@@ -51,7 +53,7 @@ Errors: `INVALID` for bad input, foreign evidence, or old and new text that read
 | `npm run build` | 0 | compiled, build ID unchanged from B01 |
 | `npm run test:ui` | 0 | 3 passed, 119 assertions |
 | `npm run lint`, `eslint src/intelligence checks/B03`, `git diff --check` | 0 | clean |
-| `forge lint` | pending | needs a Forge login. Shailesh (app admin) to run on `p2/b03` |
+| `ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint` | 0 | No issues found. Run by Shailesh (app admin) on macOS after instructions to switch to `p2/b03`. The pasted output does not show the branch |
 
 ## Acceptance (expected = actual)
 
