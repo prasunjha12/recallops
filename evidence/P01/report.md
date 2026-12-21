@@ -3,7 +3,7 @@
 [Issue #4](https://github.com/prasunjha12/recallops/issues/4) · `p1/p01` · 22 Dec 2026 IST · contract v1 · synthetic fixtures v1
 
 - **PASS** for the local implementation and clean checkout replay.
-- **BLOCKED** for a live mode decision. The read-only development probe is installed and the synthetic requests are seeded. The configured agent replay is pending. Storage mutations, twin replies and production sharing require separate approvals.
+- **BLOCKED** for a live mode decision. The read-only development probe is installed and the synthetic requests are seeded. The configured live agent replay passed. The restricted-user replay is pending. Storage mutations, twin replies and production sharing require separate approvals.
 - Approved base `47272ad4dff43d922fb760d82c3149a74c93aaf6`.
 - Tested implementation `c32168e4093eb345cd4156379c37209b648047b8`. The following evidence commit adds this report and synthetic browser captures.
 - [Mode record](../../docs/modes.md) · [Operator replay](../../tools/probes/README.md)
@@ -76,4 +76,14 @@ Person 1 approved the disposable Jira site and Forge `development` environment, 
 - The deployed implementation is `1c0a92df4c33278a5bb6859efc289f2e2948b091`. After the original clean replay, the probe gained an agent-only configuration and the generated read-only resolver stopped triggering a Forge lint rule for an unused storage binding. The named P01 suite passed 9 tests and 138 assertions. The agent-only check rejects unidentified and unconfigured callers.
 - Authenticated Forge lint passed for the two-scope package. Initial `forge deploy` and `forge install` exited 0. The signed-in Chrome session rendered the native P01 heading and **Run access and read checks** after the initial `2.0.0` install.
 - `forge variables set` with encrypted stdin exited 0 and bound the synthetic targets to the development environment and designated agent. The redeploy exited 0 at `2.1.0`. `forge install list --json` still showed the approved Jira development install on major version 2. The installation granted only `read:servicedesk-request` and `read:jira-work`.
-- Chrome control became unavailable to this chat before invocation of the configured probe. Live comment visibility, author attribution, request pagination and bounded JQL results are therefore outstanding. The restricted actor is unconfigured. Confluence, live KVS, twin delivery and distribution decisions remain pending or blocked as recorded in the mode record.
+- Person 1 invoked **Run access and read checks** in signed-in Jira and supplied the sanitized result. The native probe returned `ok: true` with `role: agent`. Browser control was unavailable during this run, so the operator's pasted result is the evidence.
+
+| Alias | Status | Public | Internal | Comment pages | Self-authored public | Advice | Warning |
+|---|---|---:|---:|---:|---:|---|---|
+| A | Closed | 1 | 2 | 2 | 1 | Yes | No |
+| B | Open | 1 | 0 | 1 | 1 | No | Yes |
+| J | Open | 1 | 0 | 1 | 1 | Yes | No |
+
+All three reads returned `ok: true`, zero unknown public authors and no test reply. Enhanced Jira JQL returned A, B and J across two pages. The result included no internal note body. The wiki result was null, storage was false and the delivery action list was empty.
+
+The restricted actor is unconfigured. Restricted-user denial, Confluence, live KVS, twin delivery and distribution still require evidence or an approved fallback as recorded in the mode record.
