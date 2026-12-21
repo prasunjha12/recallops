@@ -136,10 +136,20 @@ function summary(thread) {
   };
 }
 
-async function restrictedStatus(call) {
+async function restrictedStatus(call, comments = false) {
   try {
-    const { status } = await call();
-    return { status, denied: status === 403 || status === 404 };
+    const response = await call();
+    const { status } = response;
+    if (status === 403 || status === 404) return { status, denied: true };
+    if (comments && status === 204) return { status, denied: true };
+    if (comments && status === 200) {
+      // JSM can suppress an inaccessible thread with an empty page.
+      const page = await response.json();
+      const empty = Array.isArray(page?.values) && page.values.length === 0 &&
+        page.size === 0 && page.start === 0 && page.isLastPage === true;
+      return { status, denied: empty };
+    }
+    return { status, denied: false };
   } catch {
     return { status: null, denied: false };
   }
@@ -151,7 +161,7 @@ async function inspectRestricted(jira, targets) {
     const key = targets[alias];
     results[alias] = {
       request: await restrictedStatus(() => jira.request(key)),
-      comments: await restrictedStatus(() => jira.comments(key, 0, 1))
+      comments: await restrictedStatus(() => jira.comments(key, 0, 1), true)
     };
   }
   const denied = Object.values(results).every(({ request, comments }) => request.denied && comments.denied);

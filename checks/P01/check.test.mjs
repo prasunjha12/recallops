@@ -68,6 +68,8 @@ function fixture(options = {}) {
     },
     async comments(key, start, size) {
       counters.reads++;
+      if (options.emptyComments) return response(200, { start: 0, values: [], size: 0, isLastPage: true });
+      if (options.exposedComments) return response(200, { start: 0, values: [publicAdvice], size: 1, isLastPage: true });
       if (options.deniedStatus) return deniedBody(options.deniedStatus);
       const history = histories[key];
       const values = history.slice(start, start + size);
@@ -195,6 +197,12 @@ test('restricted test reports only status and refuses writes and false denial', 
   equal(result.data.results.A, { request: { status: 403, denied: true }, comments: { status: 403, denied: true } });
   equal((await fixture({ deniedStatus: 404 }).run(readAction, restricted)).data.denied, true);
   equal((await fixture({ deniedStatus: 401 }).run(readAction, restricted)).data.denied, false);
+  const suppressed = await fixture({ deniedStatus: 403, emptyComments: true }).run(readAction, restricted);
+  equal(suppressed.data.denied, true);
+  equal(suppressed.data.results.A.comments, { status: 200, denied: true });
+  const exposed = await fixture({ deniedStatus: 403, exposedComments: true }).run(readAction, restricted);
+  equal(exposed.data.denied, false);
+  equal(JSON.stringify(exposed).includes(advice), false);
   equal((await fixture().run(readAction, restricted)).data.denied, false);
   equal(await f.run(delivery, restricted), denial);
   equal(await f.run({ action: 'storage' }, restricted), denial);
