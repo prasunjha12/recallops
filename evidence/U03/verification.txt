@@ -1,0 +1,16 @@
+v24.24.0
+== npm run typecheck -> exit 0
+== npm run test:all -> exit 0
+✔ each adapter validates its input, success shape and declared errors (4.944511ms)
+✔ read errors and rejected promises refresh the display without accidental retries (0.747874ms)
+F01 v1 · 351 assertions passed · synthetic inputs only
+F03 v1 · 537 assertions passed · synthetic fixtures only
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+== npm run build -> exit 0
+Forge UI Kit and resolver compiled. Build ID edef4f44a327c3ff3fdee57aa9ec3405c45822645a86727a65cd57329931481d
+== npm run test:ui -> exit 1
+Playwright · 0 successful assertions
+== npm run lint -> exit 0
+== npx eslint --ext .js,.jsx,.mjs checks/U03 src/frontend/review -> exit 0
+== git diff --check -> exit 0
