@@ -3,7 +3,7 @@
 [Issue #4](https://github.com/prasunjha12/recallops/issues/4) · `p1/p01` · 22 Dec 2026 IST · contract v1 · synthetic fixtures v1
 
 - **PASS** for the local implementation and clean checkout replay.
-- **BLOCKED** for a live mode decision. The read-only development probe is installed and the synthetic requests are seeded. The configured live agent replay passed. The restricted-user replay is pending. Storage mutations, twin replies and production sharing require separate approvals.
+- **BLOCKED** for a live mode decision. The read-only development probe is installed and the synthetic requests are seeded. The configured live agent replay passed. The restricted-user replay failed its Jira access-denial criterion. Storage mutations, twin replies and production sharing require separate approvals.
 - Approved base `47272ad4dff43d922fb760d82c3149a74c93aaf6`.
 - Tested implementation `c32168e4093eb345cd4156379c37209b648047b8`. The following evidence commit adds this report and synthetic browser captures.
 - [Mode record](../../docs/modes.md) · [Operator replay](../../tools/probes/README.md)
@@ -86,4 +86,16 @@ Person 1 approved the disposable Jira site and Forge `development` environment, 
 
 All three reads returned `ok: true`, zero unknown public authors and no test reply. Enhanced Jira JQL returned A, B and J across two pages. The result included no internal note body. The wiki result was null, storage was false and the delivery action list was empty.
 
-The restricted actor is unconfigured. Restricted-user denial, Confluence, live KVS, twin delivery and distribution still require evidence or an approved fallback as recorded in the mode record.
+Restricted-user denial, Confluence, live KVS, twin delivery and distribution still require evidence or an approved fallback as recorded in the mode record.
+
+### Restricted-user replay, 22 Dec 2026 IST
+
+The encrypted development configuration added a second, distinct actor for the same site and A/B/J targets. Forge lint and the read-only redeployment passed at version `2.2.0`. Person 1 opened the app as the restricted actor and supplied the sanitized native probe result.
+
+| Alias | Request HTTP | Comments HTTP | Denial criterion |
+|---|---:|---:|---|
+| A | 200 | 200 | Failed |
+| B | 200 | 200 | Failed |
+| J | 200 | 200 | Failed |
+
+The probe returned `ok: true` for the completed invocation with `role: "restricted"` and `denied: false`. Both Jira reads use Forge `asUser()`. The result discloses per-endpoint status and denial flags only. The actual internal access level and permission grant for this actor remain unverified. Restricted customer channel access is separate from Jira internal access. Review the service space's Access settings and role grants before retesting. The full live access gate stays blocked. [Atlassian service space access guidance](https://support.atlassian.com/jira-service-management-cloud/docs/manage-how-people-access-your-team-managed-service-space/)
