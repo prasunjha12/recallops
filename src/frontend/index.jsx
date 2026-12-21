@@ -1,17 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import ForgeReconciler, { Text } from '@forge/react';
+import ForgeReconciler, { Heading, Text } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
 const App = () => {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState('Loading...');
   useEffect(() => {
-    invoke('getText', { example: 'my-invoke-variable' }).then(setData);
+    const unavailable = 'Unable to load the greeting.';
+    invoke('getText').then(
+      value => setData(typeof value === 'string' ? value : unavailable),
+      () => setData(unavailable)
+    );
   }, []);
 
   return (
     <>
-      <Text>Hello world!</Text>
-      <Text>{data ? data : 'Loading...'}</Text>
+      <Heading as="h1" size="large">recallOps</Heading>
+      <Text>{data}</Text>
     </>
   );
 };

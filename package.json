@@ -5,16 +5,42 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "lint": "eslint src/**/*"
+    "lint": "eslint --ext .js,.jsx,.mjs src contracts tools/base checks/F02 *.config.mjs",
+    "typecheck": "tsc -p tools/base/tsconfig.json",
+    "test": "npm run test:all",
+    "test:all": "node --test --test-isolation=none \"checks/*/*.test.mjs\" && vitest run",
+    "build": "node tools/base/build.mjs",
+    "test:ui": "playwright test",
+    "preview:fixtures": "vite"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.0.10",
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7",
+    "esbuild": "0.28.2",
     "eslint": "^8.56.0",
-    "eslint-plugin-react-hooks": "^4.6.0"
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "react-dom": "18.3.1",
+    "typescript": "5.9.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@forge/bridge": "7.5.1-next.6",
     "@forge/react": "12.6.2-next.1",
     "@forge/resolver": "2.0.2",
     "react": "^18.2.0"
+  },
+  "overrides": {
+    "@atlaskit/analytics-next-stable-react-context": {
+      "react": "$react"
+    },
+    "react-scrolllock": {
+      "react": "$react"
+    },
+    "@atlaskit/editor-prosemirror": {
+      "prosemirror-view": "1.42.3"
+    }
   }
 }
