@@ -2,7 +2,7 @@ import Resolver from '@forge/resolver';
 import api, { getAppContext, route } from '@forge/api';
 import { randomUUID } from 'node:crypto';
 import { createProbe, readConfig } from './core.mjs';
-import { participants, post, storage, wiki } from './capabilities.mjs';
+import { claimStore, participants, post, wiki } from './capabilities.mjs';
 
 const headers = { Accept: 'application/json' };
 const jira = {
@@ -25,7 +25,7 @@ const jira = {
 };
 
 const resolver = new Resolver();
-const run = createProbe({ jira, wiki, storage, nonce: randomUUID });
+const run = createProbe({ jira, wiki, storage: claimStore, nonce: randomUUID });
 resolver.define('p01Run', async ({ context, payload }) => {
   try {
     return await run({ context, input: payload, app: getAppContext(), config: readConfig(process.env.RECALLOPS_P01_CONFIG) });

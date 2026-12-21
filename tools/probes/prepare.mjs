@@ -69,7 +69,7 @@ function capabilitySource({ wiki, storage, delivery }) {
     return api.asUser().requestConfluence(route\`/wiki/api/v2/pages/\${id}?\${query}\`, { headers });
   }
 };` : 'null;'),
-    'export const storage = ' + (storage ? 'createOnly(kvs);' : 'null;'),
+    'export const claimStore = ' + (storage ? 'createOnly(kvs);' : 'null;'),
     'export const participants = ' + (delivery ? `key =>
   api.asUser().requestJira(route\`/rest/servicedeskapi/request/\${key}/participant?start=0&limit=1\`, { headers });` : 'null;'),
     'export const post = ' + (delivery ? `(key, body) =>
