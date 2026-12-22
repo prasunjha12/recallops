@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ForgeReconciler, { Button, Heading, Inline, SectionMessage, Stack, Text, useProductContext } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { results } from '../../contracts/client.mjs';
+import { oneOf, shape } from '../../contracts/schema.mjs';
+import { isFailure, results } from '../../contracts/client.mjs';
 import { DashboardRoute } from './dashboard/index.jsx';
 import { Setup } from './setup/index.jsx';
 import { Review } from './review/index.jsx';
@@ -12,32 +13,37 @@ import { History } from './history/index.jsx';
 /** @import { Route, ViewProps } from '../../contracts/ui.mjs' */
 /** @import { View } from '../../contracts/model.mjs' */
 
-/** @template {Method} M @param {M} method @param {Input<M>} command @returns {Promise<Output<M>>} */
-async function call(method, command) {
-  const reply = await invoke(method, command);
+const initialResponse = shape({
+  result: results.get, sourceMode: oneOf('manual', 'page'), deliveryMode: oneOf('manual', 'open-only', 'approved')
+});
+/** @typedef {Pick<ViewProps, 'sourceMode'|'deliveryMode'>} Presentation */
+
+/** @template {Method} M @param {M} method @param {Input<M>} command @param {Presentation['deliveryMode']} [expectedDelivery] @returns {Promise<Output<M>>} */
+async function call(method, command, expectedDelivery) {
+  const reply = await invoke(method, expectedDelivery ? { command, expectedDelivery } : command);
   if (!results[method](reply)) throw new Error('Invalid recall response');
   return /** @type {Output<M>} */ (reply);
 }
 
-/** @type {Client} */
-const client = {
+/** @param {Presentation['deliveryMode']} deliveryMode @returns {Client} */
+const makeClient = deliveryMode => ({
   source: command => call('source', command),
   start: command => call('start', command),
   get: command => call('get', command),
   scan: command => call('scan', command),
   decide: command => call('decide', command),
-  approve: command => call('approve', command),
+  approve: command => call('approve', command, deliveryMode),
   close: command => call('close', command)
-};
+});
 
 const slots = { setup: Setup, review: Review, actions: Actions, history: History };
 const tabs = /** @type {const} */ ([
   ['/dashboard', 'Dashboard'], ['/setup', 'Setup'], ['/review', 'Review'], ['/history', 'History']
 ]);
 
-/** Presentation only. Server authorization and delivery policy are independent.
- * @param {Pick<ViewProps,'sourceMode'|'deliveryMode'>} props */
-export function Workspace({ sourceMode, deliveryMode }) {
+export function Workspace() {
+  const [presentation, setPresentation] = useState(/** @type {Presentation|null} */ (null));
+  const client = useMemo(() => presentation && makeClient(presentation.deliveryMode), [presentation]);
   const product = useProductContext();
   const [route, setRoute] = useState(/** @type {Exclude<Route,'/journey'>} */ ('/dashboard'));
   const [view, setView] = useState(/** @type {View|null} */ (null));
@@ -47,10 +53,15 @@ export function Workspace({ sourceMode, deliveryMode }) {
 
   useEffect(() => {
     let active = true;
-    client.get({ latest: true }).then(reply => {
+    invoke('get', { command: { latest: true } }).then(reply => {
       if (!active) return;
-      if (reply.ok) setView(reply.data);
-      setStatus(reply.ok ? 'ready' : reply.error.code);
+      if (!initialResponse(reply) || !reply.result.ok) {
+        setStatus(isFailure(reply) ? reply.error.code : 'unavailable');
+        return;
+      }
+      setPresentation({ sourceMode: reply.sourceMode, deliveryMode: reply.deliveryMode });
+      setView(reply.result.data);
+      setStatus('ready');
     }, () => { if (active) setStatus('unavailable'); });
     return () => { active = false; };
   }, [attempt]);
@@ -64,7 +75,7 @@ export function Workspace({ sourceMode, deliveryMode }) {
 
   return <Stack space="space.250">
     <Heading as="h1" size="large">recallOps</Heading>
-    {status === 'loading' ? <Text>Loading your latest recall…</Text> : status !== 'ready' ?
+    {status === 'loading' ? <Text>Loading your latest recall…</Text> : status !== 'ready' || !presentation || !client ?
       <SectionMessage appearance="warning" title="Recall unavailable">
         <Text>{status === 'BLOCKED' ? 'This installation is waiting for configuration and permission checks.'
           : status === 'DENIED' ? 'Access denied. Check your project permissions.'
@@ -75,12 +86,11 @@ export function Workspace({ sourceMode, deliveryMode }) {
           {tabs.map(([path, label]) => <Button key={path} isSelected={route === path}
             onClick={() => setRoute(path)}>{label}</Button>)}
         </Inline>
-        <DashboardRoute {...{ route, view, client, onChange, selectedId, onSelect, sourceMode, deliveryMode, slots }}
+        <DashboardRoute {...{ route, view, client, onChange, selectedId, onSelect, ...presentation, slots }}
           ownerId={view?.recall.ownerId ?? product?.accountId ?? 'Current user'}
           navigate={path => setRoute(path === '/journey' ? '/dashboard' : path)} />
       </>}
   </Stack>;
 }
 
-// Keep presentation conservative until P01 confirms the installed modes.
-ForgeReconciler.render(<React.StrictMode><Workspace sourceMode="manual" deliveryMode="manual" /></React.StrictMode>);
+ForgeReconciler.render(<React.StrictMode><Workspace /></React.StrictMode>);

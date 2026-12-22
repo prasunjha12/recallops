@@ -24,7 +24,7 @@ test('production workspace and bridge client through real Forge resolver modules
       import React from 'react';
       import { createRoot } from 'react-dom/client';
       import { Workspace } from './src/frontend/index.jsx';
-      createRoot(document.getElementById('root')).render(<Workspace sourceMode="page" deliveryMode="approved" />);
+      createRoot(document.getElementById('root')).render(<Workspace />);
     ` },
     alias: { '@forge/bridge': boundary, '@forge/react': boundary },
     bundle: true, write: false, define: { 'process.env.NODE_ENV': '"production"' }

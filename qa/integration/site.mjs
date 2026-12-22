@@ -35,7 +35,7 @@ function response(body, status = 200) {
 
 export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheReads = true, latency = 0 } = {}) {
   const config = {
-    installationId: tenant, permissionsConfirmed: true, durableClaims: true,
+    installationId: tenant, modesConfirmed: true, permissionsConfirmed: true, durableClaims: true,
     modes: { sourceMode, deliveryMode, authorMode: 'self' },
     pages: [{ ...selection, affectedVersion: source().affectedVersion, variants: source().variants }]
   };
@@ -114,7 +114,7 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
   }
 
   const send = (service, user) => async (url, { method, body }) => {
-    const { pathname: path, searchParams } = new URL(url, 'https://example.invalid');
+    const { pathname: path, searchParams } = new URL(url.value, 'https://example.invalid');
     if (path.startsWith('/wiki/') !== (service === 'wiki')) throw new Error('Wrong service');
     calls.push({ service, method, path });
     if (latency) await delay(latency);
@@ -134,8 +134,9 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
 
   const platform = user => ({
     cacheReads, kvs, runtime: { now: () => state.now, newId: () => 'generated-' + ++id },
-    installation: installationId => installationId === tenant ? config : { ...config, installationId, pages: [], reply: undefined },
-    route: (parts, ...values) => parts.reduce((all, part, i) => all + part + (values[i] ?? ''), ''),
+    installation: installationId => installationId === tenant ? config : {
+      installationId, modesConfirmed: true, permissionsConfirmed: true, durableClaims: true, modes: config.modes, pages: []
+    },
     api: { asUser: () => ({ requestJira: send('jsm', user), requestConfluence: send('wiki', user) }) }
   });
   function invoke(method, payload, user = actor, installationId = tenant) {

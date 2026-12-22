@@ -1,4 +1,6 @@
 import { afterAll, afterEach, expect, test, vi } from 'vitest';
+import { asUser } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { methods, results } from '../../contracts/client.mjs';
 import { correctionText } from '../../contracts/model.mjs';
 import { copyFixedAt, keys, scope, source } from '../../fixtures/v1.mjs';
@@ -8,10 +10,17 @@ import { checkCounts, checkReplay } from '../../qa/backend/counts.mjs';
 import { runSenderConformance, scenarios } from '../../qa/backend/sender.mjs';
 import { actor, canary, finding, selection, site, step, success, target, tenant, version } from '../../qa/integration/site.mjs';
 
+// Retain the SDK's real tagged routes and resolver. Intercept only outbound I/O.
+vi.mock('@forge/api', async original => ({ ...await original(), asUser: vi.fn() }));
+vi.mock('@forge/kvs', () => ({ kvs: { get: vi.fn(), set: vi.fn() } }));
+
 let assertions = 0;
 afterEach(() => {
   assertions += expect.getState().assertionCalls;
   vi.restoreAllMocks();
+  vi.resetAllMocks();
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
 });
 afterAll(() => console.info('P05 synthetic · ' + assertions + ' assertions'));
 
@@ -37,8 +46,9 @@ test('Forge exposes only v1, ignores browser context and requires a configured i
   }
   expect(await resolve(event)).toEqual(error('DENIED'));
   expect(await resolve(event, { principal: backend.principal })).toEqual(error('DENIED'));
+  vi.stubEnv('RECALLOPS_P05_CONFIG', undefined);
   expect(await handler(event, backend)).toEqual(error('BLOCKED'));
-  for (const gate of ['permissionsConfirmed', 'durableClaims']) {
+  for (const gate of ['modesConfirmed', 'permissionsConfirmed', 'durableClaims']) {
     s.config[gate] = false;
     expect(await resolve(event, backend)).toEqual(error('BLOCKED'));
     s.config[gate] = true;
@@ -47,6 +57,74 @@ test('Forge exposes only v1, ignores browser context and requires a configured i
   expect(await resolve(event, backend)).toEqual({ ok: true, data: null });
   s.state.allowed = false;
   expect(await resolve(event, backend)).toEqual(error('DENIED'));
+});
+
+function sdk(s) {
+  const platform = s.platform(actor);
+  vi.mocked(asUser).mockImplementation(platform.api.asUser);
+  vi.mocked(kvs.get).mockImplementation(platform.kvs.get);
+  vi.mocked(kvs.set).mockImplementation(platform.kvs.set);
+  return (functionKey, payload, installationId = tenant) => handler({ call: { functionKey, payload }, context: {} },
+    { principal: { accountId: actor }, installation: { ari: { installationId } } });
+}
+
+test('exported Forge entry requires a strict installation and confirmed modes before SDK access', async () => {
+  const s = site();
+  const invoke = sdk(s);
+  const setup = { command: latest };
+  const config = s.config;
+  for (const value of [undefined, '{', '{}', ...[
+    { ...config, installationId: 'other' }, { ...config, modesConfirmed: false },
+    { ...config, durableClaims: false }, { ...config, permissionsConfirmed: false },
+    { ...config, modes: { ...config.modes, authorMode: 'any' } },
+    { ...config, pages: [{ ...config.pages[0], oldVersion: 0 }] },
+    { ...config, reply: { recipientsReviewed: true } }
+  ].map(value => JSON.stringify(value))]) {
+    vi.stubEnv('RECALLOPS_P05_CONFIG', value);
+    expect(await invoke('get', setup)).toEqual(error('BLOCKED'));
+  }
+  vi.stubEnv('RECALLOPS_P05_CONFIG', JSON.stringify(config));
+  expect(await invoke('get', setup, 'foreign')).toEqual(error('BLOCKED'));
+  expect(await invoke('get', { ...setup, deliveryMode: 'manual' })).toEqual(error('INVALID'));
+  expect(asUser).not.toHaveBeenCalled();
+  expect(kvs.get).not.toHaveBeenCalled();
+  expect(kvs.set).not.toHaveBeenCalled();
+  expect(await invoke('get', setup)).toEqual({ result: { ok: true, data: null },
+    sourceMode: 'page', deliveryMode: 'approved' });
+  expect(await invoke('get', latest)).toEqual({ ok: true, data: null });
+  s.state.allowed = false;
+  expect(await invoke('get', setup)).toEqual(error('DENIED'));
+});
+
+test('exported handler uses user routes, immutable KVS and fresh delivery settings through approval', async () => {
+  const s = site();
+  const invoke = sdk(s);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(s.state.now));
+  const configure = () => vi.stubEnv('RECALLOPS_P05_CONFIG', JSON.stringify(s.config));
+  configure();
+  const pin = success(await invoke('source', selection));
+  expect(pin).toEqual(source());
+  let view = success(await invoke('start', { clientId: 'sdk-start', source: pin, scope: scope(['A']) }));
+  view = success(await invoke('scan', step(view, 'sdk-scan')));
+  const command = s.review(view);
+  const approved = { command, expectedDelivery: 'approved' };
+  expect(await invoke('approve', approved)).toEqual(error('BLOCKED'));
+  configure();
+  expect(await invoke('approve', { command, expectedDelivery: 'manual' })).toEqual(error('STALE'));
+  expect(await invoke('approve', { ...approved, actorId: actor })).toEqual(error('INVALID'));
+  expect(claims(s)).toHaveLength(0);
+  expect(s.posts).toHaveLength(0);
+  const result = success(await invoke('approve', approved));
+  expect(finding(result, keys.A).state).toBe('posted');
+  expect(success(await invoke('get', latest))).toEqual(result);
+  expect(await invoke('approve', approved)).toEqual(error('STALE'));
+  expect(s.posts).toEqual([{ key: keys.A, body: correctionText(source()), public: true }]);
+  expect(asUser.mock.calls.length).toBe(s.calls.length);
+  expect(asUser.mock.calls.every(args => !args.length)).toBe(true);
+  expect(kvs.get).toHaveBeenCalled();
+  expect(kvs.set.mock.calls.every(([, , opts]) => opts.keyPolicy === 'FAIL_IF_EXISTS')).toBe(true);
+  expect(claims(s)).toHaveLength(1);
 });
 
 test('page metadata must still match the installation, page and historical revision at approval', async () => {

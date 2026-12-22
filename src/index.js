@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { asUser, route } from '@forge/api';
+import { kvs } from '@forge/kvs';
 import { makeResolver } from '@forge/resolver';
 import { inputs, isMethod, methods } from '../contracts/client.mjs';
-import { record, text, utc } from '../contracts/schema.mjs';
+import { list, oneOf, positive, record, shape, text, utc } from '../contracts/schema.mjs';
 import { createAuth, hasIdentity } from './resolvers/auth.js';
 import { createHandlers, fail } from './resolvers/handlers.js';
 import { createStore } from './storage/index.js';
@@ -15,27 +17,42 @@ import { checkPin, thread as readThread } from './orchestration/reads.js';
 import { authorize } from './orchestration/state.js';
 import { createSender } from './corrections/index.js';
 
-/** @import { Context, Modes, Runtime, Storage, Store, Transport, Transports, Sender, Reply } from '../contracts/ports.mjs' */
+/** @import { Context, Runtime, Storage, Store, Transport, Transports, Sender, Reply } from '../contracts/ports.mjs' */
 /** @import { Input, Method } from '../contracts/client.mjs' */
-/** @import { Source, Recall } from '../contracts/model.mjs' */
+/** @import { Recall } from '../contracts/model.mjs' */
 /** @import { Dependencies } from './orchestration/state.js' */
-/** @typedef {Input<'source'> & Pick<Source,'affectedVersion'|'variants'>} ReviewedPage */
-/** @typedef {Input<'approve'> & {actorId:string, requestKey:string, issueId:string, reporter:string,
- *   message:string, recipientsReviewed:true, expiresAt:string}} ReviewedReply */
-/** @typedef {{installationId:string, modes:Modes, permissionsConfirmed:true, durableClaims:true,
- *   pages:ReviewedPage[], reply?:ReviewedReply}} Installation */
+/** @typedef {import('../contracts/schema.mjs').Infer<typeof isInstallation>} Installation */
+/** @typedef {NonNullable<Installation['reply']>} ReviewedReply */
 
 // SDK bindings are server-only. No tenant, role, mode or recipient comes from invoke payloads.
-/** @typedef {{status:number, headers:{get:(name:string)=>string|null}, json:()=>Promise<unknown>}} HttpResponse */
-/** @typedef {(path:unknown, options:{method:string, headers:Record<string,string>, body?:string})=>Promise<HttpResponse>} Request */
-/** @typedef {{api:{asUser:()=>{requestJira:Request, requestConfluence:Request}},
- *   route:(parts:TemplateStringsArray,...values:(string|URLSearchParams)[])=>unknown,
- *   kvs:{get:Storage['get'], set:(key:string, value:unknown, options:{keyPolicy:'FAIL_IF_EXISTS'})=>Promise<unknown>},
- *   installation:(id:string)=>Installation|undefined, runtime?:Runtime, cacheReads?:boolean}} Platform */
+/** @typedef {{api:{asUser:typeof asUser}, kvs:Pick<typeof kvs, 'get'|'set'>,
+ *   installation:(id:string)=>unknown, runtime?:Runtime, cacheReads?:boolean}} Platform */
+
+const delivery = oneOf('manual', 'open-only', 'approved');
+const isInstallation = shape({
+  installationId: text, permissionsConfirmed: oneOf(true), durableClaims: oneOf(true), modesConfirmed: oneOf(true),
+  modes: shape({ sourceMode: oneOf('manual', 'page'), authorMode: oneOf('self', 'verified'), deliveryMode: delivery }),
+  pages: list(shape({ pageId: text, oldVersion: positive, affectedVersion: text, variants: list(text) }))
+}, {
+  reply: shape({
+    actorId: text, requestKey: text, issueId: text, reporter: text, message: text, recipientsReviewed: oneOf(true),
+    expiresAt: utc, recallId: text, revision: positive, findingId: text, evidenceRevision: positive, draftId: text
+  })
+});
+
+/** Operator-controlled server configuration for one reviewed installation.
+ * @returns {unknown} */
+function installation() {
+  try {
+    return JSON.parse(process.env.RECALLOPS_P05_CONFIG ?? 'null');
+  } catch {
+    // Never log configuration, recipient records or parse errors.
+  }
+}
 
 /** Only routes used by the explicit-ID readers, permissions and Sender.
- * @param {Platform['route']} route @param {'jsm'|'wiki'} service @param {Parameters<Transport>[0]} args */
-function endpoint(route, service, { path, query, method }) {
+ * @param {'jsm'|'wiki'} service @param {Parameters<Transport>[0]} args */
+function endpoint(service, { path, query, method }) {
   const params = new URLSearchParams(query);
   const page = /^\/wiki\/api\/v2\/pages\/([\w-]+)$/.exec(path);
   if (service === 'wiki' && page && method === 'GET') {
@@ -61,11 +78,11 @@ function endpoint(route, service, { path, query, method }) {
 }
 
 /** @param {Platform} platform @param {Context} identity */
-function forgePorts({ api, route, kvs }, identity) {
+function forgePorts({ api, kvs }, identity) {
   /** @param {'jsm'|'wiki'} service @returns {Transport} */
   const transport = service => async args => {
     if (!isDeepStrictEqual(args.context, identity)) return { status: 403, body: null };
-    const url = endpoint(route, service, args);
+    const url = endpoint(service, args);
     const user = api.asUser();
     const options = {
       method: args.method, headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -313,23 +330,31 @@ function compose(platform, installation, context, method) {
   } });
 }
 
-/** @param {Platform} [platform] */
+// The native bridge optionally wraps a v1 command. Only successful bootstrap
+// reads return presentation modes. The approval echo can only veto a stale tab.
+const bootstrap = shape({ command: shape({ latest: oneOf(true) }) });
+const approval = shape({ command: inputs.approve, expectedDelivery: delivery });
+
+/** @param {Platform} platform */
 export function createHandler(platform) {
   /** @type {Record<string, import('@forge/resolver').ResolverFunction<unknown>>} */
   const bindings = {};
   for (const method of methods) {
     bindings[method] = async ({ context, payload }) => {
-      if (!inputs[method](payload)) return fail('INVALID');
+      const initial = method === 'get' && bootstrap(payload);
+      const review = method === 'approve' && approval(payload);
+      const command = initial || review ? payload.command : payload;
+      if (!inputs[method](command)) return fail('INVALID');
       const identity = { actorId: context.accountId, installationId: context.installation?.ari?.installationId };
       if (!hasIdentity(identity)) return fail('DENIED');
-      const installation = platform?.installation(identity.installationId);
-      if (!platform || !installation || installation.installationId !== identity.installationId ||
-          installation.permissionsConfirmed !== true || installation.durableClaims !== true) return fail('BLOCKED');
+      const installation = platform.installation(identity.installationId);
+      if (!isInstallation(installation) || installation.installationId !== identity.installationId) return fail('BLOCKED');
       const { modes } = installation;
-      if (!['manual', 'page'].includes(modes?.sourceMode) || !['self', 'verified'].includes(modes.authorMode) ||
-          !['manual', 'open-only', 'approved'].includes(modes.deliveryMode)) return fail('BLOCKED');
+      if (review && payload.expectedDelivery !== modes.deliveryMode) return fail('STALE');
       const handlers = compose(platform, structuredClone(installation), identity, method);
-      return handlers[method]({ context: identity, payload });
+      const result = await handlers[method]({ context: identity, payload: command });
+      if (!initial || !result.ok) return result;
+      return { result, sourceMode: modes.sourceMode, deliveryMode: modes.deliveryMode };
     };
   }
   const dispatch = makeResolver(bindings);
@@ -346,6 +371,4 @@ export function createHandler(platform) {
   return handle;
 }
 
-// Live binding requires Person 1's production SDK dependencies, installation
-// settings and permission/claim evidence. Unconfigured calls fail closed.
-export const handler = createHandler();
+export const handler = createHandler({ api: { asUser }, kvs, installation });
