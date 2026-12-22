@@ -104,6 +104,7 @@ test('preview paging keeps gaps visible, rejects a stale run and resumes the ori
   await page.getByLabel('Scan run ID').fill('wrong');
   await scan.click();
   await expect(page.getByTestId('history-message')).toContainText('changed');
+  await expect(page.getByTestId('history-progress')).toContainText('Scan failed');
   await expect(calls(page, 'Store.commit')).toHaveText('0');
   await page.getByTestId('history-reload').click();
   await expect(gap).toContainText('Scan interrupted');
@@ -285,6 +286,7 @@ test('an unread target still blocks closure when all known findings are resolved
   await page.goto(host);
   for (let i = 0; i < 2; i++) {
     await expect(page.getByTestId(testIds.gaps)).toContainText('Target could not be read');
+    await expect(page.getByTestId('history-progress')).toContainText('Partial scan');
     await expect(page.getByTestId('history-panel')).toContainText('3 of 3 findings resolved');
     await expect(page.getByTestId('history-panel')).not.toContainText('opaque-');
     await expect(page.getByTestId(testIds.close)).toBeDisabled();
@@ -292,4 +294,60 @@ test('an unread target still blocks closure when all known findings are resolved
   }
   expect(world.calls['Client.close']).toBe(0);
   await shot(page, info, 'gaps');
+});
+
+test('one click advances saved progress and locks controls until the last response', async ({ page }) => {
+  const first = Promise.withResolvers();
+  const last = Promise.withResolvers();
+  const steps = [];
+  const world = await serveFixtures(page, 'paging', async (method, input, reply) => {
+    if (method === 'scan') {
+      steps.push(input);
+      await (input.cursor ? last : first).promise;
+    }
+    return reply;
+  });
+  const { examples } = await import('../../contracts/examples.mjs');
+  await world.client.start({ ...examples.start, clientId: 'progress' });
+  await page.goto(host);
+  const scan = page.getByTestId(testIds.scan);
+  const progress = page.getByTestId('history-progress');
+  await scan.evaluate(button => { button.click(); button.click(); });
+  await expect(progress).toHaveText('Scanning target 1 of 2 · 0% complete');
+  await expect(scan).toBeDisabled();
+  await expect.poll(() => steps.length).toBe(1);
+  first.resolve();
+  await expect(progress).toHaveText('Scanning target 2 of 2 · 50% complete');
+  await expect(page.getByTestId('history-reload')).toBeDisabled();
+  await expect(page.getByTestId(testIds.close)).toBeDisabled();
+  await expect(scan).toBeDisabled();
+  await expect.poll(() => steps.length).toBe(2);
+  expect(steps[1]).toEqual({ ...steps[0], cursor: 'resume-1', revision: steps[0].revision + 1 });
+  last.resolve();
+  await expect(progress).toHaveText('Scan complete · 100% complete');
+  await expect(scan).toHaveText('Rescan');
+  expect(world.calls['Client.scan']).toBe(2);
+  for (const key of ['Client.approve', 'Writer.publicReply', 'Client.close']) expect(world.calls[key]).toBe(0);
+});
+
+test('leaving History discards an in-flight reply and does not schedule its cursor', async ({ page }) => {
+  const gate = Promise.withResolvers();
+  const world = await serveFixtures(page, 'paging', async (method, _input, reply) => {
+    if (method === 'scan') await gate.promise;
+    return reply;
+  });
+  const { examples } = await import('../../contracts/examples.mjs');
+  await world.client.start({ ...examples.start, clientId: 'leave' });
+  await page.goto(host);
+  await page.getByTestId(testIds.scan).click();
+  await expect.poll(() => world.view.nextCursor).toBeTruthy();
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByTestId('history-panel')).toHaveCount(0);
+  gate.resolve();
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByTestId(testIds.scan)).toHaveText('Start scan');
+  await page.getByTestId('history-reload').click();
+  await expect(page.getByTestId(testIds.scan)).toHaveText('Resume scan');
+  await expect(page.getByTestId('history-progress')).toContainText('Scan interrupted');
+  expect(world.calls['Client.scan']).toBe(1);
 });
