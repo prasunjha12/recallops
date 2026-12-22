@@ -63,8 +63,8 @@ Local build ID: `edef4f44a327c3ff3fdee57aa9ec3405c45822645a86727a65cd57329931481
 - [x] Synthetic replay classified A and B, assigned D and posted one simulated correction.
 - [x] Stale approval failed, two rescans kept reply counts stable, and closure required verifying D.
 - [ ] Prove native Jira access, restricted-user denial and approved live modes.
-- [ ] Run the same journey on authorized disposable records and confirm public counts independently.
-- [ ] Verify persistence after reload and record the actual delivery path, including any manual steps.
+- [x] Run the same journey on authorized disposable records and confirm public counts independently. Manual delivery only. [Live replay](../evidence/P05/live.md)
+- [x] Verify persistence after reload and record the actual delivery path, including any manual steps. [Live replay](../evidence/P05/live.md)
 
 ## Release readiness
 
