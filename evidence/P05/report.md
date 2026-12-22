@@ -5,20 +5,40 @@
 | Revision | Value |
 |---|---|
 | Branch and base | `p1/p05` from `779e55393b6ddecf248d42c2de3b051cff79e010`. Fetched origin and checked the isolated worktree HEAD before editing. |
-| Tested implementation | [07a19342ea4986b2b94304891d5f5f6952eae60b](https://github.com/prasunjha12/recallops/commit/07a19342ea4986b2b94304891d5f5f6952eae60b). The following commit adds evidence only. |
-| Local build ID | `13b1b6ecbadc14add4e07ac9d3fd450f841387bfe314034c8976d853d15f8215` |
+| Tested implementation | [9f66758e52b810a6e3d6e823d97319ed6d015a14](https://github.com/prasunjha12/recallops/commit/9f66758e52b810a6e3d6e823d97319ed6d015a14). The following commit adds evidence only. |
+| Local build ID | `c51894b8bec6592a425c6b176682dd81e94e63ae8255b3324dd8aa19c836d0e3` |
 | Environment | Node 24.24.0, npm 11.21.3, Playwright Chromium 161.0.8219.4, contracts v1 and synthetic fixture pack v1 |
 
 ## What the build does
 
-The [backend entry](../../src/index.js) binds seven v1 commands through Forge. It reads the actor and installation from the backend resolver context. P02 controls authorization and disclosure, P03 persists the journal, B01/B02 read evidence, B03 classifies, P04 orchestrates, and only B04 receives Writer. The [native entry](../../src/frontend/index.jsx) loads the latest recall and composes Dashboard, Setup, Review, Actions and History. The other changes are confined to [integration support](../../qa/integration/), [P05 checks](../../checks/P05/) and this evidence. Explicit IDs only. Manifest, app identity, deployed runtime, contracts, packages and lockfile are unchanged.
+The [backend entry](../../src/index.js) binds seven v1 commands through Forge. It reads the actor and installation from the backend resolver context. P02 controls authorization and disclosure, P03 persists the journal, B01/B02 read evidence, B03 classifies, P04 orchestrates, and only B04 receives Writer. The [native entry](../../src/frontend/index.jsx) loads the latest recall and composes Dashboard, Setup, Review, Actions and History. The app uses explicit IDs only. The registered app ID, native Jira page, nodejs26.x runtime and shared v1 contracts remain unchanged.
 
-**The installed path is disabled.** The approved base lacks both `@forge/api` and `@forge/kvs`. The exported handler binds no platform and returns BLOCKED for valid, identified calls. The native shell shows an unavailable state. Its presentation defaults are manual source and manual delivery. Person 1 needs a separately owned change adding those two production dependencies and updating the lockfile. Follow with the reviewed SDK bindings, installation-specific mode configuration and matching UI modes. Do not infer permission from this build or enable delivery by setting a mode alone. No worker performed tenant operations, selected live modes, approved scopes, registered, installed or deployed an app, or sent a customer message.
+**The real SDK is bound. Live use remains blocked.** Person 1 authorized the dependency, lockfile and manifest changes and the P01 generator compatibility fix. The [manifest](../../manifest.yml) requires Jira and makes Confluence optional. The backend uses `@forge/api@8.6.1` with tagged routes and `asUser()` for both products. P03 maps to `@forge/kvs@2.1.5` with `FAIL_IF_EXISTS`. Only HTTP 409 means a collision.
+
+| Declared scope | Purpose |
+|---|---|
+| `read:servicedesk-request` | Desk, request, comment and participant reads |
+| `read:jira-work` | Queue access and project permissions |
+| `read:jira-user` | B01 verified-author permission lookup |
+| `read:page:confluence` | Pinned and current Confluence pages |
+| `storage:app` | Journal, revisions and create-only reservations |
+| `write:servicedesk-request` | Sender's approved public comment |
+
+The [P01 generator](../../tools/probes/prepare.mjs) removes the reviewed profile before constructing the probe's requested scope list. [Its check](../../checks/P01/check.test.mjs) covers five flag combinations, isolation from application scopes, and rejection of changes to scopes, compatibility and licensing. No other P01 paths changed.
+
+### Operator configuration boundary
+
+Leave the backend-only `RECALLOPS_P05_CONFIG` unset until an authorized operator independently confirms the gates below. The [installation guard](../../src/index.js) accepts one JSON object per environment for one installation. Missing, malformed, mismatched or unconfirmed settings return BLOCKED before product or KVS access. No worker set any Forge variable, approved permissions, deployed, registered, installed or contacted a customer.
+
+- Require the trusted `installationId` and explicit true values for `permissionsConfirmed`, `durableClaims` and `modesConfirmed`. The `modes` object selects `sourceMode` (page or manual), `authorMode` (self or verified) and `deliveryMode` (manual, open-only or approved).
+- Each `pages` entry binds `pageId`, `oldVersion`, `affectedVersion` and `variants`. An empty list allows no page comparisons. Manual source requires reviewer attestation.
+- App delivery additionally requires one independently reviewed, unexpired `reply`. Bind the entire v1 approve command to `actorId`, `requestKey`, `issueId`, `reporter`, exact `message`, `recipientsReviewed` set to true and UTC `expiresAt`. This is a limited operator-controlled record. Keep it private and out of Git and logs. Changing [Forge environment variables](https://developer.atlassian.com/platform/forge/environments-and-versions/#environment-variables) requires a separate deployment. There is no in-app provisioning flow.
+- The native bridge wraps the initial latest lookup to receive only the authorized result and two presentation modes. Approval echoes the displayed delivery mode to reject stale tabs. Plain v1 calls retain their original inputs and outputs. Browser values never select server policy.
 
 ## What ran
 
-- [P05 integration](../../checks/P05/check.test.js) uses the real resolver, readers, matcher, journal, scanner, operations and Sender. The [synthetic SDK](../../qa/integration/site.mjs) supplies user-context Jira and Confluence responses, a clock, IDs and create-only memory storage. Tests select self authorship, page or attested manual source, and approved, open-only or manual delivery.
-- [P05 Chromium](../../checks/P05/flow.spec.mjs) mounts the actual Workspace and bridge client with page/approved presentation, a local UI Kit boundary and the same resolver composition. It verifies blocked startup, [partial progress](partial.png), [review before approval](approval.png) and [closed history after reload](closed.png). No external browser requests, console warnings/errors, page errors or private canary were observed. Screenshots contain synthetic data only.
+- [P05 integration](../../checks/P05/check.test.js) uses the real resolver, readers, matcher, journal, scanner, operations and Sender. The [synthetic site](../../qa/integration/site.mjs) supplies user-context Jira and Confluence responses, a clock, IDs and create-only memory storage. Two tests invoke the exported handler with the real SDK route builder and intercepted outbound methods. They verify configuration rejection before I/O, stale delivery mode rejection, one approved post and reload. Tests select self authorship, page or attested manual source, and approved, open-only or manual delivery.
+- [P05 Chromium](../../checks/P05/flow.spec.mjs) mounts the actual Workspace and bridge client with server-supplied page/approved presentation, a local UI Kit boundary and the same resolver composition. It verifies blocked startup, [partial progress](partial.png), [review before approval](approval.png) and [closed history after reload](closed.png). No external browser requests, console warnings/errors, page errors or private canary were observed. Screenshots contain synthetic data only.
 - [U05 Chromium](../../checks/U05/flow.spec.js) separately replayed the U04 journey through F03, including saved-run recovery after a lost response or a 429. [B06](../../qa/backend/README.md) separately exercised the merged `runSenderConformance(createSender)` against its isolated dependencies. No preview, probe or fake code enters either production bundle.
 
 | Expected | Actual on synthetic transports |
@@ -40,8 +60,8 @@ One paired synthetic sample from the verbose suite used the same S/A/B/D setup w
 
 | Operation | Without reuse, Jira + wiki | With reuse, Jira + wiki | KVS reads in each arm | Elapsed before → after |
 |---|---:|---:|---:|---:|
-| First scan step | 124 + 16 = 140 | 22 + 10 = 32 | 9 | 167 → 44 ms |
-| Approval | 149 + 24 = 173 | 47 + 21 = 68 | 43 | 220 → 96 ms |
+| First scan step | 124 + 16 = 140 | 22 + 10 = 32 | 9 | 164 → 48 ms |
+| Approval | 149 + 24 = 173 | 47 + 21 = 68 | 43 | 235 → 105 ms |
 
 The comment's 122 → 11 and 111 → 23 figures were reference measurements only. Live latency, journal growth, platform response shapes and transaction behavior remain unmeasured. JSM and KVS cannot atomically combine the last read, post and receipt. A concurrent change after the final check can still race the POST. Keep ambiguous reservations and reconcile against history.
 
@@ -51,30 +71,32 @@ Use an isolated clean checkout at the tested SHA with Node 24 and port 4173 free
 
 | Command | Exit | Observed |
 |---|---:|---|
-| `npm ci` | 0 | 526 packages added, 527 audited. Deprecation and install-script notices. |
+| `npm ci` | 0 | 532 packages added, 533 audited, zero reported vulnerabilities. Deprecation and install-script notices. |
 | `npx playwright install chromium` | 0 | Playwright reported an OS fallback. |
-| `npx vitest run checks/P05/check.test.js` | 0 | 29 tests, 240 assertions |
+| `npx vitest run checks/P05/check.test.js` | 0 | 31 tests, 274 assertions |
 | `npm run typecheck` | 0 | No diagnostics |
-| `npm run test:all` | 0 | 65 Node tests, 1,387 assertions. 413 Vitest tests, 4,022 assertions. |
-| `npm run build` | 0 | Both production entries and import checks passed. Build ID above. |
+| `npm run test:all` | 0 | 65 Node tests, 1,439 assertions. 415 Vitest tests, 4,056 assertions. |
+| `npm run build` | 0 | Both production entries, import checks and separate compiled handler load passed. Build ID above. |
 | `npm run test:ui` | 0 | 54 Chromium tests, 1,045 assertions |
 | `npm run lint` | 0 | No diagnostics |
-| `npx eslint checks/P05/check.test.js checks/P05/flow.spec.mjs qa/integration/site.mjs qa/integration/boundary.jsx` | 0 | Scoped checks and harness clean |
+| `npx eslint checks/P05/check.test.js checks/P05/flow.spec.mjs qa/integration/site.mjs qa/integration/boundary.jsx checks/P01/check.test.mjs tools/probes/prepare.mjs` | 0 | Scoped checks and harness clean |
 | `ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint` | 1 | MAJOR_VERSION_RULE for scope modification, zero errors, zero warnings, one approval requested. Left unapproved. |
 | `git diff --check`, staged and pinned-base whitespace checks | 0 | Scoped files only |
 
-**532 distinct tests and 6,454 assertions.** The following replays are excluded from the totals.
+**534 distinct tests and 6,540 assertions.** The following replays are excluded from the totals.
 
-- `npx vitest run --disableConsoleIntercept --reporter=verbose` exited 0 and printed counters and timings. F02, P03 and U01 enforce 9, 145 and 38 Vitest assertions. Node counters report 1,251 with a further 136 direct assertions across U01, U03, U04 and U05.
+- Individual `node --test checks/<ID>/check.test.mjs` replays exited 0 for F01, F02, F03 and P01. P01 passed 9 tests and 190 assertions.
+- `npx vitest run --disableConsoleIntercept --reporter=verbose` exited 0 and printed counters and timings. F02, P03 and U01 enforce 9, 145 and 38 Vitest assertions. Node counters report 1,303 with a further 136 direct assertions across U01, U03, U04 and U05.
 - `npx playwright test checks/P05/flow.spec.mjs checks/U05/flow.spec.js --project=chromium` exited 0 with 14 tests and 418 assertions. The P05 test alone passed 43 assertions. Screenshots regenerate under `test-results/P05-*/`.
 - `node qa/backend/check-counts.mjs` exited 0 on independent synthetic before, after and two rescan histories. To repeat the same checks in process, run `npx vitest run checks/P05/check.test.js -t "S/A/B/D"`. The CLI replay emitted a Node module-type warning on importing the mixed JS/ESM tree.
+- The first SDK replay failed the old P01 manifest guard (64/65 Node tests, aggregate exit 1). Person 1 authorized its two-file adaptation. A redundant sandbox Vitest run stalled and was interrupted (130). A temporary disk quota also interrupted an install replay (130) and a Forge lint run (1). The final run above started at `npm ci` after freeing space. The only remaining nonzero check is the Forge approval request.
 - Initial local harness runs exposed default-import and mixed-module loading errors. The production entry now uses the named Forge resolver API. The Playwright worker bundles its Node harness with esbuild. Both replays passed after these fixes.
 
 ## F01 and operator handoff
 
 1. **Reviewed release.** For `source({ pageId: 'S', oldVersion: 1 })`, Reader.page returns revision and content but no product release or reviewed variants. P05 binds P04's `withPageMetadata` to a unique installation, page and historical revision. Unconfigured comparisons fail closed. For F01, consider `(context: Context, selection: Input<'source'>) => Result<Pick<Source, 'affectedVersion' | 'variants'>>` as the typed lookup. No shared schema changed.
 2. **Recipients.** The same valid v1 approval can outlive a reporter change. U04 displays the request key and text. The synthetic test separately supplies a trusted, expiring approval record binding actor, draft, revisions, exact text, issue ID, key and reporter. Only a matching reporter and a complete, empty participant list qualify. This does not prove the site's full visibility or notification audience. For F01, consider a trusted `(context: Context, command: Input<'approve'>) => Promise<Result<ReviewedReply>>` lookup using the server-side type in src/index.js. Keep live sends blocked until the exact audience can be independently reviewed and proven.
-3. **Development preflight.** Person 1 must separately authorize the site, operator, disposable targets, SDK and scope changes. Confirm [P01 modes](../../docs/modes.md), linked products, backend installation identity, agent and restricted profiles, self authorship, explicit target membership and access. Time a development scan early, including KVS and pagination. Confirm pinned historical and current S, reviewed release and variants, and both D versions. Use attested manual source only when selected and omit D in that mode.
+3. **Development preflight.** Person 1 must separately authorize the site, operator, disposable targets, deployment and scope approvals. Confirm [P01 modes](../../docs/modes.md), linked products, backend installation identity, agent and restricted profiles, self authorship, explicit target membership and access. Time a development scan early, including KVS and pagination. Confirm pinned historical and current S, reviewed release and variants, and both D versions. Use attested manual source only when selected and omit D in that mode.
 4. **Storage and workflow.** Prove strict reads, revision contention, tenant isolation, recovery, size limits and conditional create with 1 winner, 19 collisions and the retained value on a fresh approved key. Independently verify reporter, all recipients, workflow and public counts on approved closed and open twins. Require human approval of each exact message and audience. Preserve manual follow-up where automation cannot be proven safe.
 5. **Replay and stop conditions.** Record before, after, stale-tab and two-rescan observations in JSM. Confirm zero pre-approval writes, the exact public reply ID and text, unchanged workflow and controls, D pending until explicitly verified, and closure after reload. Keep sanitized native Jira screenshots, counts, mode, timing and deployed version separate. Stop on denial, uncertainty, duplicates, private leakage or unproven audience. Never automatically repeat a possible send.
 
