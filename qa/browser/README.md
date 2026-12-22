@@ -25,9 +25,15 @@ The runner creates a new synthetic S/A/B/D recall. It interrupts a scan, reloads
 
 For each run, use a fresh Playwright page. The optional `capture(name)` callback saves each checkpoint. The optional `activate(locator)` callback replaces clicks for keyboard navigation. The tests use CSS zoom at 200% and check visible keyboard focus. Browser field values come from synthetic setup data.
 
+## Recover a saved scan
+
+When P04 returns a cursor, History reads the run ID from the latest scan event's `externalId`. After a full page reload, choose **Resume scan** to continue with the saved revision and cursor. The ID is read-only. If a target could not be read, finish the remaining steps and rescan to clear the gap.
+
+Run `npx playwright test checks/U05/flow.spec.js --project=chromium -g "hard reload resumes"` to replay both interruptions. The tests use F03 with P04's scan event format. They drop the first response or return a 429 after saving progress, then reload without typing an ID. Resuming must commit exactly one more step and send no replies.
+
 ## Manual preview
 
-Run `npm run preview:fixtures` and open [History](http://127.0.0.1:4173/history?scenario=paging). The built-in paging scenario starts with a saved cursor. Enter the [fixture run ID](../../fixtures/README.md#selection) `run-1`, choose **Resume scan**, then **Reload history**. A partial scan started in History keeps its run ID on screen. After a full remount, v1 supplies only the cursor. Retain the run ID to resume the original scan. A stale ID requires a reload.
+Run `npm run preview:fixtures` and open [History](http://127.0.0.1:4173/history?scenario=paging). The built-in F03 paging scenario omits the scan event's run ID, so it exercises manual recovery. Enter the [fixture run ID](../../fixtures/README.md#selection) `run-1`, choose **Resume scan**, then **Reload history**. A stale ID requires a reload.
 
 Switch to **Verified** to close explicitly, then reload history. **Denied** requires a read to show the access error. **Rate limit** throttles reads on rescan. The ordinary preview resets its in-memory world on a browser refresh. Use the automated runner above for durable fixture state across page reloads.
 

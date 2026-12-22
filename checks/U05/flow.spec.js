@@ -39,6 +39,61 @@ test('complete journey through review, cursor replay, two rescans, verification 
   await runJourney(page, { mock: !hasActions, capture: name => shot(page, info, name) });
 });
 
+for (const fault of ['lost first response', '429 on the first read']) {
+  test('hard reload resumes a saved scan after a ' + fault, async ({ page }, info) => {
+    const limited = fault.startsWith('429');
+    if (limited) await page.clock.install();
+    const scans = [];
+    const world = await serveFixtures(page, 'paging', (method, input, reply) => {
+      if (method === 'scan') {
+        scans.push(input);
+        // P04 can commit partial progress before the browser receives an error.
+        if (scans.length === 1 && reply.ok) {
+          if (limited) return { ok: false, error: { code: 'RETRY', retryAfter: 30 } };
+          throw new Error('Lost first scan response');
+        }
+      }
+      if (method === 'get' && reply.ok && reply.data.nextCursor) {
+        // F03 tracks the run separately. P04 returns it on the saved scan event.
+        reply.data.events.at(-1).externalId = scans[0].runId;
+      }
+      return reply;
+    });
+    const { examples } = await import('../../contracts/examples.mjs');
+    const start = await world.client.start({ ...examples.start, clientId: 'new-scan' });
+    expect(start.ok).toBe(true);
+    await page.goto(host);
+    const scan = page.getByTestId(testIds.scan);
+    const run = page.getByTestId('history-run');
+    await expect(scan).toHaveText('Start scan');
+    await scan.click();
+    await expect(page.getByTestId('history-message')).toContainText(limited ? '30 seconds' : 'Retry the same step');
+    await expect(run).toHaveCount(0);
+    if (limited) {
+      await expect(scan).toBeDisabled();
+      await page.clock.fastForward(31000);
+    }
+    const saved = world.view;
+    expect(saved.nextCursor).toBeTruthy();
+    const commits = world.calls['Store.commit'];
+    await page.reload();
+    await expect(scan).toHaveText('Resume scan');
+    await expect(run).toHaveValue(scans[0].runId);
+    await expect(run).toBeDisabled();
+    await expect(scan).toBeEnabled();
+    await expect(page.getByTestId(testIds.close)).toBeDisabled();
+    expect(scans).toHaveLength(1);
+    await shot(page, info, limited ? 'resume-429' : 'resume-lost');
+    await scan.click();
+    await expect(page.getByTestId('history-event-scan')).toHaveCount(2);
+    expect(scans).toHaveLength(2);
+    expect(scans[1]).toEqual({ recallId: saved.recall.id, revision: saved.recall.revision,
+      cursor: saved.nextCursor, runId: scans[0].runId });
+    expect(world.calls['Store.commit']).toBe(commits + 1);
+    expect(world.calls['Writer.publicReply']).toBe(0);
+  });
+}
+
 test('preview paging keeps gaps visible, rejects a stale run and resumes the original cursor', async ({ page }, info) => {
   await page.goto('/history?scenario=paging');
   const scan = page.getByTestId(testIds.scan);

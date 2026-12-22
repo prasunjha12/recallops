@@ -47,7 +47,11 @@ export function History({ client, view, onChange, onSelect, navigate }) {
   const step = useRef(/** @type {Scan | null} */ (null));
   const active = useRef(/** @type {symbol | null} */ (null));
   const recallId = current?.recall.id;
-  const runId = resume.id === recallId ? resume.runId : '';
+  // P04 binds the cursor to the last scan event, even if later decisions were saved.
+  const savedRunId = current?.nextCursor
+    ? current.events.filter(event => event.action === 'scan').at(-1)?.externalId : undefined;
+  const enteredRunId = resume.id === recallId ? resume.runId : '';
+  const runId = savedRunId ?? enteredRunId.trim();
   const busy = !!pending || !!waitUntil;
   const retry = step.current;
   const sameStep = retry && retry.recallId === recallId && retry.revision === current?.recall.revision &&
@@ -86,7 +90,7 @@ export function History({ client, view, onChange, onSelect, navigate }) {
           reply = await client.close(version);
         } else {
           const cursor = current.nextCursor;
-          const command = sameStep ? retry : { ...version, runId: cursor ? runId.trim() : crypto.randomUUID(),
+          const command = sameStep ? retry : { ...version, runId: cursor ? runId : crypto.randomUUID(),
             ...(cursor && { cursor }) };
           if (!validateCommand('scan', command, current).ok) return;
           // A lost scan response must be retried with exactly the same run, revision and cursor.
@@ -176,15 +180,17 @@ export function History({ client, view, onChange, onSelect, navigate }) {
         </SectionMessage>}
         {nextCursor && <Stack space="space.050">
           <Label {...runLabel}>Scan run ID</Label>
-          <Textfield id="history-run" testId="history-run" value={runId} isDisabled={busy || !!sameStep}
+          <Textfield id="history-run" testId="history-run" value={savedRunId ?? enteredRunId}
+            isDisabled={busy || !!sameStep || !!savedRunId}
             onChange={event => setResume({ id: recall.id, runId: event.target.value })} />
-          <Text>Resume with the original run ID. Keep it if you leave this page.</Text>
+          <Text>{savedRunId ? 'Resume scan to continue from the last saved step.'
+            : 'Resume with the original run ID. Keep it if you leave this page.'}</Text>
         </Stack>}
         {notice}
         <Text testId="history-instruction">{canClose && !ready ? 'Check the saved status before closing.' : instruction}</Text>
         <Inline space="space.100" shouldWrap>
           {open && <Button appearance={ready ? 'default' : 'primary'} testId={ids.scan}
-            isDisabled={busy || needsReload || (!!nextCursor && !runId.trim())} onClick={() => run('scan')}>
+            isDisabled={busy || needsReload || (!!nextCursor && !runId)} onClick={() => run('scan')}>
             {pending === 'scan' ? 'Scanning…' : sameStep ? 'Retry scan' : scanLabel}
           </Button>}
           {reload}
