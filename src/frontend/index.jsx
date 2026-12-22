@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import ForgeReconciler, { Button, Heading, Inline, SectionMessage, Stack, Text, useProductContext } from '@forge/react';
+import ForgeReconciler, { Button, Inline, SectionMessage, Stack, Text, useProductContext } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import { oneOf, shape } from '../../contracts/schema.mjs';
 import { isFailure, results } from '../../contracts/client.mjs';
@@ -74,7 +74,6 @@ export function Workspace() {
   }
 
   return <Stack space="space.250">
-    <Heading as="h1" size="large">recallOps</Heading>
     {status === 'loading' ? <Text>Loading your latest recall…</Text> : status !== 'ready' || !presentation || !client ?
       <SectionMessage appearance="warning" title="Recall unavailable">
         <Text>{status === 'BLOCKED' ? 'This installation\u2019s settings could not be used. Contact the app administrator.'
