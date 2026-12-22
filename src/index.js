@@ -6,6 +6,7 @@ import { makeResolver } from '@forge/resolver';
 import { inputs, isMethod, methods } from '../contracts/client.mjs';
 import { list, oneOf, positive, record, shape, text, union, utc } from '../contracts/schema.mjs';
 import { createAuth, hasIdentity } from './resolvers/auth.js';
+import { discover } from './resolvers/discover.js';
 import { createHandlers, fail } from './resolvers/handlers.js';
 import { createStore } from './storage/index.js';
 import { createJsm } from './jsm/index.js';
@@ -70,10 +71,14 @@ function installation(installationId) {
   }
 }
 
-/** Only routes used by the explicit-ID readers, permissions and Sender.
+/** Only routes used by the readers, discovery, permissions and Sender.
  * @param {'jsm'|'wiki'} service @param {Parameters<Transport>[0]} args */
 function endpoint(service, { path, query, method }) {
   const params = new URLSearchParams(query);
+  if (service === 'wiki' && method === 'GET') {
+    const space = /^\/wiki\/api\/v2\/spaces\/([\w-]+)\/pages$/.exec(path);
+    if (space) return route`/wiki/api/v2/spaces/${space[1]}/pages?${params}`;
+  }
   const page = /^\/wiki\/api\/v2\/pages\/([\w-]+)$/.exec(path);
   if (service === 'wiki' && page && method === 'GET') {
     return query ? route`/wiki/api/v2/pages/${page[1]}?${params}` : route`/wiki/api/v2/pages/${page[1]}`;
@@ -85,6 +90,7 @@ function endpoint(service, { path, query, method }) {
         : route`/rest/servicedeskapi/request/${request[1]}/comment?${params}`;
     }
     if (method === 'GET') {
+      if (path === '/rest/api/3/search/jql') return route`/rest/api/3/search/jql?${params}`;
       if (request?.[2] === 'participant') return route`/rest/servicedeskapi/request/${request[1]}/participant`;
       if (request) return route`/rest/servicedeskapi/request/${request[1]}`;
       const queue = /^\/rest\/servicedeskapi\/servicedesk\/([\w-]+)\/queue$/.exec(path);
@@ -386,17 +392,21 @@ const approval = shape({ command: inputs.approve, expectedDelivery: delivery });
 export function createHandler(platform) {
   /** @type {Record<string, import('@forge/resolver').ResolverFunction<unknown>>} */
   const bindings = {};
-  for (const method of methods) {
+  for (const method of /** @type {const} */ ([...methods, 'discover'])) {
     bindings[method] = async ({ context, payload }) => {
       const initial = method === 'get' && bootstrap(payload);
       const review = method === 'approve' && approval(payload);
       const command = initial || review ? payload.command : payload;
-      if (!inputs[method](command)) return fail('INVALID');
+      if (method !== 'discover' && !inputs[method](command)) return fail('INVALID');
       const identity = { actorId: context.accountId, installationId: context.installation?.ari?.installationId };
       if (!hasIdentity(identity)) return fail('DENIED');
       const installation = platform.installation(identity.installationId);
       if (!isInstallation(installation) || installation.installationId !== identity.installationId) return fail('BLOCKED');
       const { modes } = installation;
+      if (method === 'discover') {
+        const raw = forgePorts(platform, identity);
+        return discover({ context: identity, payload, modes, raw, proofs: invocationProofs(raw, platform.cacheReads) });
+      }
       if (review && payload.expectedDelivery !== modes.deliveryMode) return fail('STALE');
       const selected = method === 'start' && inputs.start(command) && modes.sourceMode === 'page'
         ? await withSpace(forgePorts(platform, identity).wiki, identity, command) : command;
@@ -410,7 +420,7 @@ export function createHandler(platform) {
   /** @type {typeof dispatch} */
   const handle = async (event, backend) => {
     const method = event?.call?.functionKey;
-    if (!isMethod(method)) return fail('INVALID');
+    if (method !== 'discover' && !isMethod(method)) return fail('INVALID');
     try {
       return await dispatch(event, backend);
     } catch {

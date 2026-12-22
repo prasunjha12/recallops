@@ -36,7 +36,12 @@ const makeClient = deliveryMode => ({
   close: command => call('close', command)
 });
 
-const slots = { setup: Setup, review: Review, actions: Actions, history: History };
+/** @param {ViewProps<React.ReactElement>} props */
+function ConnectedSetup(props) {
+  return <Setup {...props} discover={query => invoke('discover', query)} />;
+}
+
+const slots = { setup: ConnectedSetup, review: Review, actions: Actions, history: History };
 const tabs = /** @type {const} */ ([
   ['/dashboard', 'Dashboard'], ['/setup', 'Setup'], ['/review', 'Review'], ['/history', 'History']
 ]);
@@ -85,6 +90,7 @@ export function Workspace() {
           {tabs.map(([path, label]) => <Button key={path} isSelected={route === path}
             onClick={() => setRoute(path)}>{label}</Button>)}
         </Inline>
+        {route === '/history' && view && <Text>Scan coverage applies only to the selected request keys and page IDs.</Text>}
         <DashboardRoute {...{ route, view, client, onChange, selectedId, onSelect, ...presentation, slots }}
           ownerId={view?.recall.ownerId ?? product?.accountId ?? 'Current user'}
           navigate={path => setRoute(path === '/journey' ? '/dashboard' : path)} />
