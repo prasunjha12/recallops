@@ -1,6 +1,6 @@
 # P05 · Integrated recall workflow
 
-**Fixture PASS · Live BLOCKED** · Person 1 / C1 · Wave 4 · 22 December 2026 IST · [Issue #20](https://github.com/prasunjha12/recallops/issues/20)
+**Fixture PASS · Live PASS in manual mode only** · Person 1 / C1 · Wave 4 · 22 December 2026 IST · [Issue #20](https://github.com/prasunjha12/recallops/issues/20)
 
 | Revision | Value |
 |---|---|
@@ -8,6 +8,8 @@
 | Tested implementation | [9f66758e52b810a6e3d6e823d97319ed6d015a14](https://github.com/prasunjha12/recallops/commit/9f66758e52b810a6e3d6e823d97319ed6d015a14). The following commit adds evidence only. |
 | Local build ID | `c51894b8bec6592a425c6b176682dd81e94e63ae8255b3324dd8aa19c836d0e3` |
 | Environment | Node 24.24.0, npm 11.21.3, Playwright Chromium 161.0.8219.4, contracts v1 and synthetic fixture pack v1 |
+
+**Live update, 22 December 2026 IST.** The recall journey passed on a separate demo site with page source, self authorship and manual delivery. See the [live replay](live.md). Delivery by the app is still unproven. The rest of this report describes the fixture run and the gates as they stood at the tested commit.
 
 ## What the build does
 
