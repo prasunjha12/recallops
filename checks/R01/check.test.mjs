@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { correctionText } from '../../contracts/model.mjs';
 import { copyFixedAt, keys, scope, source } from '../../fixtures/v1.mjs';
 import { createHandler, standard } from '../../src/index.js';
+import { approval, approvedByHand } from '../../src/frontend/actions/rules.mjs';
 import { prepareStart, recent } from '../../src/frontend/setup/selection.mjs';
 import { actor, canary, finding, selection, site, step, success, target, version } from '../../qa/integration/site.mjs';
 
@@ -82,6 +83,35 @@ test('the reviewer can enter guidance manually while Confluence stays available'
   equal([keys.A, keys.B].map(id => finding(view, id).state), ['ready', 'excluded']);
   equal(success(await w.call('get', { latest: true })), view);
   equal(w.calls.some(c => c.service === 'wiki'), false);
+});
+
+test('manual approval survives unchanged scans but a new draft requires fresh approval after reload', async () => {
+  const w = world();
+  const pin = success(await w.call('source', selection));
+  const { input } = form(pin, { pageIds: '', requestKeys: keys.A });
+  let view = await w.scan(success(await w.call('start', input)), 'first');
+  const original = finding(view, keys.A);
+  const approve = async current => {
+    const { command } = approval(current, finding(current, keys.A));
+    return success(await w.call('approve', { command, expectedDelivery: 'manual' }));
+  };
+  view = await w.scan(await approve(view), 'unchanged');
+  equal(finding(view, keys.A).draftId, original.draftId);
+  equal(approvedByHand(view, finding(view, keys.A)), true);
+
+  w.correct(keys.A, 'follow-up', 'Thank you for your patience.');
+  await w.scan(view, 'changed');
+  view = success(await w.call('get', { latest: true }));
+  const updated = finding(view, keys.A);
+  equal(updated.evidenceRevision, original.evidenceRevision + 1);
+  equal(updated.draft, original.draft);
+  ok(updated.draftId !== original.draftId);
+  equal(approvedByHand(view, updated), false);
+
+  view = await approve(view);
+  equal(view.events.at(-1).externalId, updated.draftId);
+  equal(approvedByHand(view, finding(view, keys.A)), true);
+  equal(w.posts.length, 0);
 });
 
 test('the standard profile keeps every permission and version check', async () => {

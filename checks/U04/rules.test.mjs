@@ -23,6 +23,22 @@ test('approval is offered only for the exact approved text on a complete, open r
   }
 });
 
+test('manual approval requires a matching draft reference on the latest decision for this finding', () => {
+  const view = copy();
+  const finding = a(view);
+  const event = { findingId: finding.id, action: 'approve', reason: 'manual-approval' };
+  view.events.push(event);
+  assert.equal(approvedByHand(view, finding), false);
+  assert.equal(approvedByHand(view, { ...finding, draftId: undefined }), false);
+  view.events.push({ ...event, externalId: finding.draftId, reason: 'other' });
+  assert.equal(approvedByHand(view, finding), false);
+  view.events.push({ ...event, externalId: finding.draftId });
+  view.events.push({ findingId: 'D', action: 'assign' });
+  assert.equal(approvedByHand(view, finding), true);
+  view.events.push({ findingId: finding.id, action: 'assign' });
+  assert.equal(approvedByHand(view, finding), false);
+});
+
 test('decisions follow the contract and carry fixed reason codes', () => {
   const view = copy();
   const d = view.findings.find(item => item.label === 'copy');
