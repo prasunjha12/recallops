@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Box, Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import {
-  applyFilter, evidenceMeta, evidenceRole, filterCounts, filterNames, isActionable, isUrgent,
-  labelNames, ordered, reasonText, selected, sourceMeta, stateNames, targetName, visibleExcerpt
+  applyFilter, evidenceMeta, evidenceRole, filterCounts, filterNames, findingReason, isActionable, isUrgent,
+  labelNames, ordered, selected, sourceMeta, stateNames, targetName, visibleExcerpt
 } from './present.mjs';
 
 /** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement>} Props */
@@ -58,7 +58,7 @@ function Detail({ props, view, finding }) {
       <Lozenge appearance="default">{labelNames[finding.label]}</Lozenge>
       <Badges finding={finding} prefix="review-detail" />
     </Inline>
-    <Text testId="review-reason">{reasonText(finding.reason)}</Text>
+    <Text testId="review-reason">{findingReason(finding)}</Text>
     {isUrgent(finding) && <SectionMessage appearance="error" title="Urgent: customer reported impact" testId="review-urgent">
       <Text>Escalate for investigation before any outreach.</Text>
     </SectionMessage>}
