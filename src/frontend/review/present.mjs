@@ -99,6 +99,10 @@ export function ordered(findings) {
   return findings.map((f, i) => ({ f, i })).sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i).map(x => x.f);
 }
 
+/** Name a finding by what a person can look up. Finding IDs are generated and mean nothing to them.
+ * @param {Pick<Finding, 'targetId'|'label'>} finding */
+export const targetName = ({ targetId, label }) => label === 'copy' ? `Page ${targetId}` : targetId;
+
 /** @param {View | null} view @param {string | null} id */
 export function selected(view, id) {
   return id === null ? null : view?.findings.find(f => f.id === id) ?? null;

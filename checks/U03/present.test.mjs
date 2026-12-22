@@ -4,7 +4,7 @@ import { createFakes } from '../../tools/fakes/index.mjs';
 import { scope, source } from '../../fixtures/v1.mjs';
 import {
   applyFilter, evidenceMeta, evidenceRole, filterCounts, isActionable, isUrgent, ordered,
-  reasonText, selected, sourceMeta, timeText, visibleExcerpt
+  reasonText, selected, sourceMeta, targetName, timeText, visibleExcerpt
 } from '../../src/frontend/review/present.mjs';
 
 const context = { installationId: 'u03-unit', actorId: 'reviewer' };
@@ -60,4 +60,9 @@ test('U03 presentation: text helpers are deterministic and safe for unknown code
   assert.match(sourceMeta(source()), /version 1 withdrawn · version 2 current · affects 4\.2/);
   const manual = { mode: 'manual', oldText: 'a', replacement: 'b', affectedVersion: '4.2', variants: [] };
   assert.equal(sourceMeta(manual), 'Reviewer-attested source · affects 4.2');
+});
+
+test('a finding is named by its request key or page, never by its ID', () => {
+  assert.equal(targetName({ targetId: 'DEMO-1', label: 'recommendation' }), 'DEMO-1');
+  assert.equal(targetName({ targetId: '3113240', label: 'copy' }), 'Page 3113240');
 });

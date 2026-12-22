@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import { results } from '../../../contracts/client.mjs';
-import { isActionable, labelNames, reasonText, selected, stateNames } from '../review/present.mjs';
+import { isActionable, labelNames, reasonText, selected, stateNames, targetName } from '../review/present.mjs';
 import { ApprovalPreview, Decisions, DeliveryState } from './details.jsx';
 import { approval, approvedByHand, decision, failureText, isManual } from './rules.mjs';
 
@@ -110,7 +110,7 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
       {!view.findings.length && <Text>Nothing to act on yet. Run a scan first.</Text>}
       {view.findings.map(item => <Inline key={item.id} space="space.100" alignBlock="center" shouldWrap>
         <Button testId={`actions-target-${item.id}`} onClick={() => onSelect(item.id)}>
-          {`${item.id} · ${item.targetId} · ${labelNames[item.label]}`}
+          {`${targetName(item)} · ${labelNames[item.label]}`}
         </Button>
         <Lozenge appearance={stateNames[item.state].appearance}>{stateNames[item.state].text}</Lozenge>
       </Inline>)}
@@ -161,7 +161,7 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
   // One level below the review detail heading, where this panel is also embedded.
   return <Stack space="space.200" testId="actions-panel">
     <Inline space="space.100" alignBlock="center" shouldWrap>
-      <Heading as="h4" size="small">{`${finding.id} · ${finding.targetId}`}</Heading>
+      <Heading as="h4" size="small">{targetName(finding)}</Heading>
       <Lozenge appearance={stateNames[finding.state].appearance} testId="actions-state">{stateNames[finding.state].text}</Lozenge>
       <Button testId="actions-back" isDisabled={busy} onClick={() => onSelect(null)}>All findings</Button>
     </Inline>

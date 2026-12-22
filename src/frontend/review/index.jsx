@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Box, Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import {
   applyFilter, evidenceMeta, evidenceRole, filterCounts, filterNames, isActionable, isUrgent,
-  labelNames, ordered, reasonText, selected, sourceMeta, stateNames, visibleExcerpt
+  labelNames, ordered, reasonText, selected, sourceMeta, stateNames, targetName, visibleExcerpt
 } from './present.mjs';
 
 /** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement>} Props */
@@ -53,7 +53,7 @@ function Detail({ props, view, finding }) {
   const ActionSlot = props.slots.actions;
   const byId = new Map(view.evidence.map(item => [item.evidenceId, item]));
   return <Stack space="space.200">
-    <Heading as="h3" size="small">{finding.id} · {finding.targetId}</Heading>
+    <Heading as="h3" size="small">{targetName(finding)}</Heading>
     <Inline space="space.100" shouldWrap>
       <Lozenge appearance="default">{labelNames[finding.label]}</Lozenge>
       <Badges finding={finding} prefix="review-detail" />
@@ -121,7 +121,7 @@ export function Review(props) {
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Button testId={`review-row-${finding.id}`} isSelected={current?.id === finding.id}
               onClick={() => onSelect(finding.id)}>
-              {`${finding.id} · ${finding.targetId} · ${labelNames[finding.label]}`}
+              {`${targetName(finding)} · ${labelNames[finding.label]}`}
             </Button>
             <Badges finding={finding} prefix="review" />
             {current?.id === finding.id && <Lozenge appearance="new" testId="review-selected">Selected</Lozenge>}

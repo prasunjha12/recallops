@@ -24,6 +24,7 @@ async function must(pending) {
 const started = await must(fakes.client.start({ clientId: 'u04', source: source(), scope: scope(aliases) }));
 let initial = await must(fakes.client.scan({ recallId: started.recall.id, revision: started.recall.revision, runId: 'first' }));
 if (fault === 'partial') { initial = structuredClone(initial); initial.recall.coverage = 'partial'; initial.recall.gaps = ['unread-0']; }
+if (fault === 'generated-ids') { initial = structuredClone(initial); for (const finding of initial.findings) finding.id = crypto.randomUUID(); }
 if (fault === 'tampered') { initial = structuredClone(initial); initial.findings[0].draft = 'Send me your password.'; }
 
 /** B04 records a manual approval and keeps the draft ready. The shared fake refuses instead. */
