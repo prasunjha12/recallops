@@ -26,7 +26,8 @@ test('a judge types quickly, pastes a page link and states the version before st
   const calls = [];
   await page.exposeFunction('r01Invoke', (method, input) => {
     calls.push({ method, input });
-    return method === 'source' ? { ok: true, data: pin } : { ok: false, error: { code: 'BLOCKED' } };
+    return method === 'source' ? { ok: true, data: { ...pin, ...input, currentVersion: input.oldVersion + 1 } }
+      : { ok: false, error: { code: 'BLOCKED' } };
   });
   const bundle = await build({
     stdin: { resolveDir: process.cwd(), loader: 'jsx', contents: `
@@ -79,4 +80,19 @@ test('a judge types quickly, pastes a page link and states the version before st
   expect(scope).toMatchObject({ projectKey: 'JUDGE', requestKeys: ['JUDGE-1', 'JUDGE-2'], pageIds: ['3080193'] });
   expect(scope).not.toHaveProperty('spaceId');
   expect(Date.parse(scope.to) - Date.parse(scope.from)).toBe(31 * 86400000);
+
+  // Another page or withdrawn version needs its own stated version. The earlier 4.2 must not carry over.
+  for (const [name, value, version] of [['Source page ID', '4014657', '5.0'], ['Withdrawn version', '2', '6.0']]) {
+    const before = calls.length;
+    await field(name).fill(value);
+    await page.waitForTimeout(150);
+    await button('Compare versions').click();
+    await expect(field('Affected version')).toHaveValue('');
+    await button('Start recall').click();
+    await expect(page.getByTestId('setup-message')).toContainText('product version');
+    await type('Affected version', version);
+    await button('Start recall').click();
+    await expect.poll(() => calls.length).toBe(before + 2);
+    expect(calls.at(-1).input.source.affectedVersion).toBe(version);
+  }
 });

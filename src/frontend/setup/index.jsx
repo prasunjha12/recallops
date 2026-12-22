@@ -31,8 +31,10 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
 
   /** @param {keyof typeof blank} name @param {string} value */
   function change(name, value) {
-    if (name === 'pageId' || name === 'oldVersion') setPin(null);
-    setFields(previous => ({ ...previous, [name]: value }));
+    // A stated product version belongs to one page and one withdrawn version of it.
+    const selection = name === 'pageId' || name === 'oldVersion';
+    if (selection) setPin(null);
+    setFields(previous => ({ ...previous, ...(selection && { affectedVersion: '' }), [name]: value }));
     setMessage('');
     clientId.current = '';
   }

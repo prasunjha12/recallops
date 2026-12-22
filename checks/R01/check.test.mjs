@@ -104,11 +104,18 @@ test('the standard profile keeps every permission and version check', async () =
   equal(await w.call('get', { command: { latest: true } }, 'restricted'), error('DENIED'));
 });
 
-test('reviewer-stated versions work only without app delivery', async () => {
-  for (const deliveryMode of ['approved', 'open-only']) {
-    const w = world(id => ({ ...standard(id), modes: { sourceMode: 'page', authorMode: 'self', deliveryMode } }));
+test('the standard profile claims no confirmed capability and cannot be widened', async () => {
+  equal(standard(judge), { installationId: judge, access: 'standard',
+    modes: { sourceMode: 'page', authorMode: 'self', deliveryMode: 'manual' } });
+  const { modes } = standard(judge);
+  for (const change of [
+    { modes: { ...modes, deliveryMode: 'approved' } }, { modes: { ...modes, deliveryMode: 'open-only' } },
+    { modes: { ...modes, authorMode: 'verified' } }, { durableClaims: true }, { permissionsConfirmed: true },
+    { modesConfirmed: true }, { reply: {} }, { pages: [] }
+  ]) {
+    const w = world(id => ({ ...standard(id), ...change }));
     equal(await w.call('source', selection), error('BLOCKED'));
-    equal(w.posts.length, 0);
+    equal([w.calls.length, w.records.size, w.posts.length], [0, 0, 0]);
   }
 });
 

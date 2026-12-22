@@ -19,6 +19,8 @@ The backend accepted one installation, named in an operator variable. On any oth
 | Fast typing could lose characters | Inputs keep their own text |
 | Page IDs and dates typed by hand | Page links are accepted. Dates start with the last 30 days. |
 
+**Review fixes.** A stated product version is now cleared when the source page or withdrawn version changes. Before, 4.2 entered for one page stayed in place for the next. The standard profile also no longer sets the operator's confirmation flags. It is a separate shape that allows only page source, self authorship and manual delivery, carries no reviewed reply, and refuses the Sender. Both fixes came after the live replay below and are covered by tests only.
+
 ## What stayed the same
 
 - The app cannot post in the standard profile. Approval echoes for other delivery modes are rejected as stale.
