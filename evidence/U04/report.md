@@ -64,7 +64,7 @@ Every test also requires zero console errors or warnings, page errors, external 
 
 ## Handoff and limitations
 
-- **Review screen (U03):** it cannot compile for production, because it imports the shared test IDs that include a preview marker. It also calls the actions slot as a function, which breaks React's hook rules with a real component. Fix in a separate PR from `p3/u03-build-fix`.
+- **Review screen (U03):** it cannot compile for production, because it imports the shared test IDs that include a preview marker. It also calls the actions slot as a function, which React advises against for a component with state. That did not crash in testing. Fix in a separate PR from `p3/u03-build-fix`.
 - **Manual approval:** the shared fake refuses manual approvals, so the harness imitates B04 (#38), which records them.
 - **Assigning, escalating or excluding a ready reply withdraws the draft.** The screen says so. The v1 contract has no way back to ready without new evidence.
 - **Owner** is a text field, because the mock has no user picker. "Assign to me" uses the current account ID.
