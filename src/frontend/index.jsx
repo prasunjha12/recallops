@@ -77,8 +77,8 @@ export function Workspace() {
     <Heading as="h1" size="large">recallOps</Heading>
     {status === 'loading' ? <Text>Loading your latest recall…</Text> : status !== 'ready' || !presentation || !client ?
       <SectionMessage appearance="warning" title="Recall unavailable">
-        <Text>{status === 'BLOCKED' ? 'This installation is waiting for configuration and permission checks.'
-          : status === 'DENIED' ? 'Access denied. Check your project permissions.'
+        <Text>{status === 'BLOCKED' ? 'This installation\u2019s settings could not be used. Contact the app administrator.'
+          : status === 'DENIED' ? 'Access denied. Check your project permissions. recallOps needs a Jira Service Management agent who can open a service project.'
             : 'Could not load your latest recall. Try again later.'}</Text>
         <Button onClick={() => { setStatus('loading'); setAttempt(attempt + 1); }}>Reload</Button>
       </SectionMessage> : <>

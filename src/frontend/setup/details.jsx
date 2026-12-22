@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { Box, Heading, Inline, Label, Lozenge, Stack, Text, TextArea, Textfield } from '@forge/react';
+import { needsVersion } from './selection.mjs';
 
 /** @typedef {import('../../../contracts/model.mjs').Source} Source */
 /** @typedef {import('../../../contracts/model.mjs').Scope} Scope */
@@ -13,8 +14,10 @@ export function Field({ name, label, hint, type = 'text', value, disabled, chang
   const id = useId();
   // The native Label uses labelFor. The preview's HTML label takes htmlFor.
   const association = { labelFor: id, htmlFor: id };
+  // Forge renders the input outside this app and sends edits back asynchronously. A controlled
+  // value can arrive late and erase newer characters, so the input keeps its own text.
   /** @satisfies {import('@forge/react').TextfieldProps} */
-  const control = { id, name, value, placeholder: hint, isDisabled: disabled,
+  const control = { id, name, defaultValue: value, placeholder: hint, isDisabled: disabled,
     onChange: event => change(name, event.target.value) };
   return <Box>
     <Label {...association}>{label}</Label>
@@ -32,7 +35,7 @@ export function Comparison({ source }) {
   return <Stack space="space.100" testId="setup-comparison">
     <Inline space="space.100" shouldWrap>
       <Lozenge appearance="information">{page ? 'Page ' + source.pageId : 'Manual source'}</Lozenge>
-      <Text>Affected version {source.affectedVersion}</Text>
+      {!needsVersion(source) && <Text>Affected version {source.affectedVersion}</Text>}
     </Inline>
     <Box backgroundColor="color.background.danger" padding="space.150">
       <Heading as="h3" size="small">{page ? 'Withdrawn · v' + source.oldVersion : 'Withdrawn advice'}</Heading>

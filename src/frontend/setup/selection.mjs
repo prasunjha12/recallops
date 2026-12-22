@@ -12,13 +12,28 @@ export const blank = {
 /** @param {string} value */
 const ids = value => value.split(/[,\s]+/).filter(Boolean);
 
+/** Accept a pasted Confluence link as well as a bare page ID. @param {string} value */
+const pageIdOf = value => /\/pages\/(?:edit-v2\/)?(\d+)(?:[/?#]|$)/.exec(value)?.[1] ??
+  /[?&]pageId=(\d+)/.exec(value)?.[1] ?? value;
+
+/** A comparison without a reviewed product version. The reviewer states it before starting.
+ * @param {Source | null} source */
+export const needsVersion = source => source?.mode === 'page' && source.affectedVersion === 'unspecified';
+
+/** The last 30 days, including today. The end date is excluded. @param {Date} [now] */
+export function recent(now = new Date()) {
+  /** @param {number} offset */
+  const day = offset => new Date(now.getTime() + offset * 86400000).toISOString().slice(0, 10);
+  return { from: day(-30), to: day(1) };
+}
+
 /** @param {typeof blank} fields @param {boolean} manual @returns {Scope} */
 export function scopeFor(fields, manual) {
   const spaceId = fields.spaceId.trim();
   return {
     projectKey: fields.projectKey.trim(), requestKeys: ids(fields.requestKeys),
     ...(!manual && spaceId ? { spaceId } : {}),
-    pageIds: manual ? [] : ids(fields.pageIds),
+    pageIds: manual ? [] : ids(fields.pageIds).map(pageIdOf),
     from: fields.from + 'T00:00:00Z', to: fields.to + 'T00:00:00Z'
   };
 }
@@ -26,7 +41,7 @@ export function scopeFor(fields, manual) {
 /** @param {typeof blank} fields */
 export function pageFor(fields) {
   const old = fields.oldVersion.trim();
-  return { pageId: fields.pageId.trim(), oldVersion: /^\d+$/.test(old) ? Number(old) : 0 };
+  return { pageId: pageIdOf(fields.pageId.trim()), oldVersion: /^\d+$/.test(old) ? Number(old) : 0 };
 }
 
 /**
@@ -55,7 +70,7 @@ export function prepareStart(fields, manual, pin, clientId) {
   if (!isScope(scope)) return { error: 'Check the project, targets and UTC dates.' };
 
   /** @type {Source | null} */
-  const source = manual ? {
+  let source = manual ? {
     mode: 'manual', oldText: fields.oldText.trim(), replacement: fields.replacement.trim(),
     affectedVersion: fields.affectedVersion.trim(), variants: []
   } : pin;
@@ -70,6 +85,13 @@ export function prepareStart(fields, manual, pin, clientId) {
       return { error: 'Compare the selected page versions before starting.' };
     }
     if (pageIds.includes(source.pageId)) return { error: 'Remove the source page from the list of copies.' };
+    if (needsVersion(source)) {
+      const affectedVersion = fields.affectedVersion.trim();
+      if (!affectedVersion || affectedVersion === 'unspecified') {
+        return { error: 'Enter the product version that the withdrawn advice affects.' };
+      }
+      source = { ...source, affectedVersion };
+    }
   }
 
   const input = { clientId, source, scope };

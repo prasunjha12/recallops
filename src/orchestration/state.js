@@ -26,7 +26,8 @@ export async function permission(auth, args) {
  * @param {Pick<Recall,'scope'|'ownerId'|'source'>} selection
  */
 export async function authorize({ auth, sourceMode }, context, { ownerId, source, scope }) {
-  if (ownerId !== context.actorId || sourceMode !== source.mode ||
+  // Attested guidance reads no pages, so a site that supports pages supports it too.
+  if (ownerId !== context.actorId || (source.mode === 'page' && sourceMode !== 'page') ||
       (scope.pageIds.length && !scope.spaceId) ||
       scope.requestKeys.some(key => scope.pageIds.includes(key))) return fail('DENIED');
 
