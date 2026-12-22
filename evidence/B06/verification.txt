@@ -1,0 +1,56 @@
+B06 · synthetic fixtures v1 · ccbb064 · Node 24.24.0
+
+npx vitest run checks/B06/check.test.js --reporter=verbose
+Synthetic comment labels 16/16
+A and B total/public [{"before":{"total":2,"public":1},"after":{"total":3,"public":2}},{"before":{"total":1,"public":1},"after":{"total":1,"public":1}}]
+✓ checks/B06/check.test.js > independent labels through B01 and B03, including the complete second page of E 11ms
+✓ checks/B06/check.test.js > reader cannot certify a truncated second page or overlapping comment IDs 0ms
+✓ checks/B06/check.test.js > D stays pending until a newer accessible revision has only the approved guidance 4ms
+✓ checks/B06/check.test.js > per-target totals include redacted notes and stay stable across two rescans 2ms
+✓ checks/B06/check.test.js > rejects false success without echoing input 1ms
+✓ checks/B06/check.test.js > rejects duplicate public reply without echoing input 1ms
+✓ checks/B06/check.test.js > rejects duplicate ID on rescan without echoing input 1ms
+✓ checks/B06/check.test.js > rejects delayed second reply without echoing input 1ms
+✓ checks/B06/check.test.js > rejects unsolicited private note without echoing input 0ms
+✓ checks/B06/check.test.js > rejects internal excerpt without echoing input 0ms
+✓ checks/B06/check.test.js > rejects internal body in public field without echoing input 0ms
+✓ checks/B06/check.test.js > rejects unapproved reply text without echoing input 0ms
+✓ checks/B06/check.test.js > rejects wrong public ID without echoing input 0ms
+✓ checks/B06/check.test.js > rejects backdated correction without echoing input 0ms
+✓ checks/B06/check.test.js > rejects customer instead of agent without echoing input 1ms
+✓ checks/B06/check.test.js > rejects private instead of public without echoing input 0ms
+✓ checks/B06/check.test.js > rejects old ID swapped at constant count without echoing input 0ms
+✓ checks/B06/check.test.js > rejects workflow reopened without echoing input 0ms
+✓ checks/B06/check.test.js > rejects unknown visibility without echoing input 0ms
+✓ checks/B06/check.test.js > rejects missing target without echoing input 0ms
+✓ checks/B06/check.test.js > rejects target repeated without echoing input 0ms
+✓ checks/B06/check.test.js > rejects wrong target with equal aggregate delta without echoing input 0ms
+✓ checks/B06/check.test.js > rejects denied read without echoing input 0ms
+✓ checks/B06/check.test.js > rejects missing rescan without echoing input 0ms
+✓ checks/B06/check.test.js > rejects partial history without echoing input 0ms
+✓ checks/B06/check.test.js > rejects duplicate of earlier correction without echoing input 0ms
+Fixed sender controls 13 passed
+B06 · 263 assertions · synthetic evidence only
+✓ checks/B06/check.test.js > CLI accepts valid observations and fails closed on malformed or private input 146ms
+✓ checks/B06/check.test.js > F03 accepts one public reply, refuses a stale tab and keeps D open through two rescans 9ms
+✓ checks/B06/check.test.js > the injectable suite accepts fixed v1 envelopes and verifies attempts separately 9ms
+✓ checks/B06/check.test.js > valid-looking success without transport evidence fails even on the approved target 3ms
+✓ checks/B06/check.test.js > a sender that ignores fresh evidence, access or authorization must fail 6ms
+✓ checks/B06/check.test.js > a duplicate attempt fails even when the fake writer refuses the extra delivery 1ms
+✓ checks/B06/check.test.js > a valid public delta cannot certify an invented ID, lost acknowledgement or private result 4ms
+Test Files  1 passed (1)
+Tests  33 passed (33)
+
+npm run test:all
+ℹ tests 56
+ℹ pass 56
+ℹ fail 0
+Test Files  8 passed (8)
+Tests  258 passed (258)
+
+npm run test:ui
+19 passed (6.6s)
+Playwright · 416 successful assertions
+
+ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint
+No issues found.
