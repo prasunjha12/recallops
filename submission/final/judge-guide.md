@@ -1,12 +1,13 @@
-# Try recallOps in about 15 minutes
+# Try recallOps
 
-recallOps finds where outdated support advice was given, so your team can correct it. In this test you withdraw one bad instruction. The app should flag the reply that gave it, ignore a reply that warned against it, and keep an outdated page copy open until it is fixed.
+recallOps finds where outdated support advice was given, so your team can correct it. In this test you withdraw one bad instruction. The app should flag the reply that gave it and ignore a reply that warned against it. With Confluence, it also keeps an outdated page copy open until it is fixed.
 
 **Grey bars instead of the app?** Your network may be blocking `*.cdn.prod.atlassian-dev.net`, where Atlassian serves Forge apps. Reload once, then try another network or turn off your VPN.
 
 ## What you need
 
 - An Atlassian Cloud test site with Jira Service Management. Confluence is optional.
+- **Test data only.** Use dummy requests that you create yourself, with no real customers, participants or shared organizations on them. Public replies can send email to whoever raised the request.
 - One account that is a site admin and a Jira Service Management agent. Use it for every step. recallOps counts only your own replies as agent advice.
 
 ## 1. Install
@@ -17,14 +18,14 @@ recallOps finds where outdated support advice was given, so your team can correc
 
 ## 2. Add test data
 
-In a service project, create two requests. Reply to each with **Reply to customer**, not an internal note.
+In a test service project, create two requests with yourself as the reporter. Reply to each with **Reply to customer**, not an internal note.
 
 | Request | Your reply | Then |
 |---|---|---|
 | First | `Disable automatic sync and refresh manually every 24 hours.` | Close the request |
 | Second | `Do not disable automatic sync.` | Leave it open |
 
-For the Confluence part, create two pages in one space. Put only this sentence in the body of each, as plain text, and publish:
+**With Confluence only:** create two pages in one space. Put only this sentence in the body of each, as plain text, and publish:
 
 `Disable automatic sync and refresh manually every 24 hours.`
 
@@ -50,7 +51,7 @@ Open **History**, choose **Start scan**, then **Resume scan** until coverage is 
 |---|---|
 | First request | **Ready for approval**, even though it is closed |
 | Second request | **Excluded**, because the reply warned against the step |
-| Second page | **Needs review**, because it still has the old advice |
+| Second page (Confluence only) | **Needs review**, because it still has the old advice |
 
 **Close recall** stays unavailable while anything is unresolved.
 
@@ -63,12 +64,17 @@ Open **History**, choose **Start scan**, then **Resume scan** until coverage is 
 
 3. Back in recallOps choose **Check for a public reply**. The request changes to **Corrected earlier**, and the app will not suggest a second message.
 
-## 6. Fix the copy and close
+## 6. Fix the page copy (Confluence only)
+
+If you used **Enter manually**, skip to step 7.
 
 1. In **Review**, open the page and choose **Verify updated page**. It is refused, because the page is still wrong.
 2. In Confluence, replace the sentence on the second page with `Keep automatic sync enabled and run Sync Check.` and publish.
 3. Choose **Verify updated page** again. It changes to **Verified**.
-4. In **History**, choose **Close recall**. The history is now read-only.
+
+## 7. Close the recall
+
+In **History**, choose **Close recall**. The history is now read-only.
 
 ## Good to know
 
