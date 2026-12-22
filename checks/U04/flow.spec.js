@@ -239,6 +239,7 @@ test('D is verified by the server only after the page is fixed', async ({ page }
   await by(page, 'actions-verify').click();
   await expect(by(page, 'actions-state')).toHaveText('Verified');
   await expect(by(page, 'actions-decisions')).toHaveCount(0);
+  await expect(by(page, 'actions-none')).toHaveText('This page was updated, and a reviewer verified the newer version.');
 });
 
 test('F must be confirmed before a reply exists, H can only be routed, X cannot be confirmed', async ({ page }) => {

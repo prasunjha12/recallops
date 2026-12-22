@@ -63,6 +63,12 @@ export function reasonText(code) {
   return reasons[code] ?? `Reason code: ${code}`;
 }
 
+/** The stored reason records why a copy was found. Once the copy is verified, that is history, not a task.
+ * @param {Pick<Finding, 'state'|'reason'>} finding */
+export function findingReason({ state, reason }) {
+  return state === 'verified' ? 'This page was updated, and a reviewer verified the newer version.' : reasonText(reason);
+}
+
 /** @param {Finding} finding @returns {Exclude<Filter, 'all'>} */
 export function groupOf(finding) {
   return groups[finding.state];
