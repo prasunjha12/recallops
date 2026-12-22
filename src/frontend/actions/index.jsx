@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import { results } from '../../../contracts/client.mjs';
-import { isActionable, labelNames, reasonText, selected, stateNames, targetName } from '../review/present.mjs';
+import { findingReason, isActionable, labelNames, selected, stateNames, targetName } from '../review/present.mjs';
 import { ApprovalPreview, Decisions, DeliveryState } from './details.jsx';
 import { approval, approvedByHand, decision, failureText, isManual } from './rules.mjs';
 
@@ -168,7 +168,7 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
     {notice?.id === finding.id && <SectionMessage appearance="warning" testId="actions-message"><Text>{notice.text}</Text></SectionMessage>}
     {outdated ? <Inline><Button testId="actions-reload" isDisabled={busy} onClick={reload}>{busy ? 'Loading…' : 'Load latest version'}</Button></Inline> : <>
       <DeliveryState view={view} finding={finding} manual={manual && !locked} />
-      {!open && <Text testId="actions-none">{recall.phase === 'closed' ? 'This recall is closed.' : reasonText(finding.reason)}</Text>}
+      {!open && <Text testId="actions-none">{recall.phase === 'closed' ? 'This recall is closed.' : findingReason(finding)}</Text>}
       {offer && 'hold' in offer && <Text testId="actions-hold">{offer.hold}</Text>}
       {previewKey && !locked && !(manual && approvedByHand(view, finding)) && (reviewing && offer && 'command' in offer
         ? <ApprovalPreview finding={finding} view={view} draft={offer.draft} manual={manual} openOnly={deliveryMode === 'open-only'}

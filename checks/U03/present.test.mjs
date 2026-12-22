@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createFakes } from '../../tools/fakes/index.mjs';
 import { scope, source } from '../../fixtures/v1.mjs';
 import {
-  applyFilter, evidenceMeta, evidenceRole, filterCounts, isActionable, isUrgent, ordered,
+  applyFilter, evidenceMeta, evidenceRole, filterCounts, findingReason, isActionable, isUrgent, ordered,
   reasonText, selected, sourceMeta, targetName, timeText, visibleExcerpt
 } from '../../src/frontend/review/present.mjs';
 
@@ -56,6 +56,9 @@ test('U03 presentation: text helpers are deterministic and safe for unknown code
   assert.equal(timeText('2026-12-02T01:00:00Z'), '2026-12-02 01:00 UTC');
   assert.equal(timeText('not-a-date'), 'not-a-date');
   assert.match(reasonText('negated'), /warned against/);
+  // A verified copy keeps its original reason code. The text must not still ask someone to fix it.
+  assert.match(findingReason({ state: 'assigned', reason: 'old-version' }), /still repeats/);
+  assert.match(findingReason({ state: 'verified', reason: 'old-version' }), /updated, and a reviewer verified/);
   assert.equal(reasonText('<b>x</b>'), 'Reason code: <b>x</b>');
   assert.match(sourceMeta(source()), /version 1 withdrawn · version 2 current · affects 4\.2/);
   const manual = { mode: 'manual', oldText: 'a', replacement: 'b', affectedVersion: '4.2', variants: [] };
