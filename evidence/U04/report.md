@@ -3,9 +3,11 @@
 | Field | Value |
 |---|---|
 | ID / owner | U04 · Person 3 (run by Claude Code in place of C6, for Shailesh) |
-| Result | **PASS** on fixtures. `forge lint` pending, see below |
+| Result | **PASS** on fixtures |
 | Base | `main` 280361f87f23ce1d47ade19026e998f9ba943996 |
 | Branch | `p3/u04` |
+| Result SHA | 097729bad10df9a4739203757cee74807ab18f4a (code and checks; later commits only update evidence) |
+| PR | https://github.com/prasunjha12/recallops/pull/42 |
 | Mode / fixtures | Fixtures only · v1, mock UI Kit in Chromium. No tenant, live reads, writes, installs or deploys |
 
 ## Files changed (all in the exclusive scope)
@@ -37,7 +39,7 @@ It reuses the names and excerpt rules in U03's `review/present.mjs`. No contract
 | `npm run test:ui` | 0 | 38 tests, 616 assertions |
 | `npm run test:all` | 0 | Node 60 tests, Vitest 225 tests |
 | `npm run typecheck`, `build`, `lint`, `eslint src/frontend/actions checks/U04`, `git diff --check` | 0 | clean |
-| `forge lint` | pending | needs a Forge login. Shailesh (app admin) to run on `p3/u04` |
+| `ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint` | 0 | No issues found. Run by Shailesh (app admin) on macOS, branch `p3/u04` |
 
 Chromium is the preinstalled build 158, because the pinned download is blocked in this workspace.
 
@@ -64,7 +66,7 @@ Every test also requires zero console errors or warnings, page errors, external 
 
 ## Handoff and limitations
 
-- **Review screen (U03):** it cannot compile for production, because it imports the shared test IDs that include a preview marker. It also calls the actions slot as a function, which React advises against for a component with state. That did not crash in testing. Fix in a separate PR from `p3/u03-build-fix`.
+- **Review screen (U03):** it cannot compile for production, because it imports the shared test IDs that include a preview marker. It also calls the actions slot as a function, which React advises against for a component with state. That did not crash in testing. Fixed separately in PR #43.
 - **Manual approval:** the shared fake refuses manual approvals, so the harness imitates B04 (#38), which records them.
 - **Assigning, escalating or excluding a ready reply withdraws the draft.** The screen says so. The v1 contract has no way back to ready without new evidence.
 - **Owner** is a text field, because the mock has no user picker. "Assign to me" uses the current account ID.

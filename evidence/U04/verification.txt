@@ -23,3 +23,5 @@ Forge UI Kit and resolver compiled. Build ID d50d3b5fdc682866a4ddb1b05d4f2548bd4
 == npm run lint -> exit 0
 == npx eslint --ext .js,.jsx,.mjs src/frontend/actions checks/U04 -> exit 0
 == git diff --cached --check -> exit 0
+== ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint -> exit 0 (run by Shailesh on macOS, branch p3/u04)
+No issues found.
