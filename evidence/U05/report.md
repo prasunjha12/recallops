@@ -5,13 +5,29 @@
 | Item | Result |
 | --- | --- |
 | Branch | `p3/u05` |
-| Base | `280361f87f23ce1d47ade19026e998f9ba943996` on main, including U01, U02, U03 and P01 |
-| Tested implementation | `bfac3d3c3dc8caf0115cc8dcdb9d0b1abda11fe8` |
+| Original base | `280361f87f23ce1d47ade19026e998f9ba943996` on main, including U01, U02, U03 and P01 |
+| Original implementation | `bfac3d3c3dc8caf0115cc8dcdb9d0b1abda11fe8` |
+| Recovery fix | `c38aaad39c8108a397a3f50e337353dd44fc0ea6` tested with main `2ef0846a1ed0e6cd6e3986e25be06d5522e49827` including P04 and U04 |
 | Artifacts | [Verification output](verification.txt) · [Sanitized Playwright trace](journey-trace.zip) · [P05 replay guide](../../qa/browser/README.md) |
 | Scope | `src/frontend/history/`, `qa/browser/`, `checks/U05/` and `evidence/U05/` only. Contracts, shared wiring, manifest, dependencies and existing tickets are unchanged. |
 | Mode | Page source and approved delivery simulated through F03. [P01](../../docs/modes.md) still blocks live delivery. No tenant access, app installation, deployment or customer operation. |
 
-## What changed
+## Scan recovery follow-up
+
+**499 repository tests passed** on the combined tree. Node passed 64, Vitest passed 384 and Chromium passed 51 with 989 assertions. The focused U05 browser suite passed 13 tests with 375 assertions, including the two regressions below. Typecheck, build, ESLint, Forge lint and whitespace checks passed. All successful checks exited 0.
+
+The two [regression tests](../../checks/U05/flow.spec.js) failed before the fix because the run ID field was empty on reload. The tests use F03 with P04's saved scan event format. To repeat them, run `npx playwright test checks/U05/flow.spec.js --project=chromium -g "hard reload resumes"`. Each test checks the recovered ID, saved revision and cursor, one additional commit on explicit resume and zero public replies.
+
+A separate temporary Playwright harness used the merged P04 scanner with synthetic storage and site access. Both recovery cases and the full U04 approval journey passed, with 131 assertions across three checks outside the repository total.
+
+| Interruption | Observed after reload with P04 |
+| --- | --- |
+| [Lost first response](resume-lost.png) | The browser never saw the first result. History restored the read-only run ID and resumed at the saved cursor without repeating the first step. |
+| [429 on first read](resume-429.png) | After the retry delay, History restored the run ID and enabled explicit resume. The unread target kept closure disabled until a new scan cleared the gap. |
+
+The remaining tables and original trace document the initial implementation at `bfac3d3`.
+
+## Original implementation
 
 The [History component](../../src/frontend/history/index.jsx) displays the saved revision, scan coverage, gaps, delivery counts, outstanding findings and activity. It uses the injected client for reload, scan and explicit close. Review buttons select the matching finding in U03. The component never sends a reply. It shows recognized event descriptions and omits raw reasons and private bodies.
 
@@ -63,4 +79,4 @@ Use `npx playwright show-trace evidence/U05/journey-trace.zip` to inspect the fu
 
 In a separate exported tree with only `src/frontend/actions/` from U04 commit `53b6df8c5556c097ed5ca684a748fd2b888ad42e` added, the same focused command passed 11 tests and 338 assertions, including the [U04 rescan](u04-rescan.png). Repeat with the accepted U04 revision using `runJourney(page)`. The runner requires U04 by default. P05 still needs to confirm native Jira behavior, durable storage and delivery on the authorized site.
 
-A v1 View includes `nextCursor` and omits the run ID. History retains the ID during the mounted scan and displays it while interrupted. After a full remount, use the original run ID to resume. The seeded paging scenario uses `run-1`. An unknown ID cannot silently start a new scan. No contract change is required for the tested flow.
+With P04, History pairs `nextCursor` with the latest scan event's `externalId`. Reloading restores the run ID without starting a scan. Views missing that value still support manual recovery, including the seeded F03 paging scenario with `run-1`. No contract change is required.
