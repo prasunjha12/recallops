@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, Button, Heading, Inline, Label, Lozenge, SectionMessage, Stack, Text, Textfield } from '@forge/react';
+import * as UI from '@forge/react';
 import { results, validateCommand } from '../../../contracts/client.mjs';
 import { isView } from '../../../contracts/model.mjs';
 import { labelNames, stateNames } from '../review/present.mjs';
+import { scanProgress, scanTargets } from './scan.mjs';
 import { errorText, eventText, gapText, progress } from './progress.mjs';
 
 /** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement>} Props */
@@ -14,6 +15,30 @@ import { errorText, eventText, gapText, progress } from './progress.mjs';
 /** @type {Pick<typeof import('../../../contracts/ui.mjs').testIds, 'scan'|'close'|'gaps'>} */
 const ids = { scan: 'history-scan', close: 'history-close', gaps: 'history-gaps' };
 const runLabel = { labelFor: 'history-run', htmlFor: 'history-run' };
+
+// The local UI Kit subset lacks ProgressBar. Keep its accessible label visible everywhere.
+const { Box, Button, Heading, Inline, Label, Lozenge, ProgressBar, SectionMessage, Stack, Text, Textfield } = UI;
+
+/** @param {{view:View, state:'scanning'|'interrupted'|'failed'|'complete'|'partial'}} props */
+function ScanProgress({ view, state }) {
+  const { total, completed, runId } = scanProgress(view);
+  // A fresh rescan must not inherit the previous run's completion.
+  const saved = !view.nextCursor && state !== 'complete' && state !== 'partial' ? 0 : completed;
+  const value = total ? Math.min(saved / total, 1) : 0;
+  const labels = {
+    scanning: 'Scanning target ' + (saved + 1) + ' of ' + total,
+    interrupted: 'Scan interrupted', failed: 'Scan failed',
+    complete: 'Scan complete', partial: 'Partial scan'
+  };
+  const detail = state === 'scanning' || state === 'complete' ? Math.round(value * 100) + '% complete'
+    : state === 'partial' && !runId ? '' : saved + ' of ' + total + ' targets processed';
+  const description = detail ? labels[state] + ' · ' + detail : labels[state];
+  return <Stack space="space.050" testId="history-progress">
+    <Text weight="bold">{description}</Text>
+    {ProgressBar && detail && <ProgressBar ariaLabel={description} value={value}
+      appearance={state === 'complete' ? 'success' : 'default'} />}
+  </Stack>;
+}
 
 /** @param {{view:View}} props */
 function Activity({ view }) {
@@ -45,11 +70,10 @@ export function History({ client, view, onChange, onSelect, navigate }) {
   const [waitUntil, setWaitUntil] = useState(0);
   const [resume, setResume] = useState({ id: '', runId: '' });
   const step = useRef(/** @type {Scan | null} */ (null));
-  const active = useRef(/** @type {symbol | null} */ (null));
+  const active = useRef(/** @type {{revision: number} | null} */ (null));
   const recallId = current?.recall.id;
   // P04 binds the cursor to the last scan event, even if later decisions were saved.
-  const savedRunId = current?.nextCursor
-    ? current.events.filter(event => event.action === 'scan').at(-1)?.externalId : undefined;
+  const savedRunId = current?.nextCursor ? scanProgress(current).runId : undefined;
   const enteredRunId = resume.id === recallId ? resume.runId : '';
   const runId = savedRunId ?? enteredRunId.trim();
   const busy = !!pending || !!waitUntil;
@@ -60,8 +84,21 @@ export function History({ client, view, onChange, onSelect, navigate }) {
   // A response from an old route or snapshot must never replace a newer recall.
   useEffect(() => {
     setPending('');
+    if (recallId) {
+      step.current = null;
+      setResume({ id: '', runId: '' });
+      setNeedsReload(false);
+      setWaitUntil(0);
+      setMessage('');
+    }
     return () => { active.current = null; };
-  }, [client, current]);
+  }, [client, recallId]);
+  useEffect(() => {
+    if (active.current && current && current.recall.revision > active.current.revision) {
+      active.current = null;
+      setPending('');
+    }
+  }, [current]);
   useEffect(() => {
     if (!waitUntil) return;
     const timer = setTimeout(() => {
@@ -74,7 +111,7 @@ export function History({ client, view, onChange, onSelect, navigate }) {
   /** @param {Operation} operation */
   async function run(operation) {
     if (active.current || busy || (operation !== 'get' && needsReload)) return;
-    const token = Symbol();
+    const token = { revision: current?.recall.revision ?? 0 };
     active.current = token;
     setPending(operation);
     setMessage('');
@@ -89,13 +126,18 @@ export function History({ client, view, onChange, onSelect, navigate }) {
           if (!validateCommand('close', version, current).ok) return;
           reply = await client.close(version);
         } else {
-          const cursor = current.nextCursor;
-          const command = sameStep ? retry : { ...version, runId: cursor ? runId : crypto.randomUUID(),
-            ...(cursor && { cursor }) };
-          if (!validateCommand('scan', command, current).ok) return;
-          // A lost scan response must be retried with exactly the same run, revision and cursor.
-          step.current = command;
-          reply = await client.scan(command);
+          const id = sameStep ? retry.runId : current.nextCursor ? runId : crypto.randomUUID();
+          reply = await scanTargets({
+            client, view: current, runId: id, active: () => active.current === token,
+            // Keep exactly the unconfirmed step available for a manual retry.
+            onCommand: command => { step.current = command; },
+            onProgress: saved => {
+              token.revision = saved.recall.revision;
+              setResume({ id: saved.recall.id, runId: id });
+              onChange(saved);
+            }
+          });
+          if (!reply) return;
         }
       }
       if (active.current !== token) return;
@@ -110,7 +152,7 @@ export function History({ client, view, onChange, onSelect, navigate }) {
         }
         if (code === 'RETRY' && retryAfter) setWaitUntil(Date.now() + retryAfter * 1000);
         setNeedsReload(operation !== 'scan' || !['PARTIAL', 'RETRY'].includes(code));
-        setMessage(errorText(reply.error));
+        setMessage((operation === 'scan' && code === 'DENIED' ? 'Scan failed. ' : '') + errorText(reply.error));
         return;
       }
 
@@ -154,44 +196,53 @@ export function History({ client, view, onChange, onSelect, navigate }) {
 
   const { recall, counts, nextCursor } = current;
   const { open, outstanding, covered, canClose, status, coverage, summary, instruction } = progress(current);
-  const ready = canClose && !needsReload && !sameStep;
+  const scanning = pending === 'scan';
+  const scanState = scanning ? 'scanning' : sameStep && needsReload ? 'failed'
+    : sameStep || nextCursor ? 'interrupted' : recall.coverage;
+  const ready = canClose && !needsReload && !sameStep && !scanning;
+  const gaps = recall.gaps.filter(gap => gap !== 'in-progress' && (!scanning || gap !== 'interrupted'));
   const scanLabel = nextCursor ? 'Resume scan' : recall.coverage === 'pending' ? 'Start scan' : 'Rescan';
   return <Stack space="space.250" testId="history-panel">
     <Inline space="space.100" shouldWrap alignBlock="center">
       <Heading as="h2" size="medium">{recall.scope.projectKey + ' · Version ' + recall.source.affectedVersion}</Heading>
       <Lozenge testId="history-status" appearance={!open || ready ? 'success' : 'inprogress'}>
-        {canClose && !ready ? 'Check required' : status}
+        {scanning ? 'Scanning' : canClose && !ready ? 'Check required' : status}
       </Lozenge>
       <Text color="color.text.subtle">{'Revision ' + recall.revision}</Text>
     </Inline>
     <Box padding="space.150" backgroundColor="color.background.neutral">
       <Stack space="space.100">
+        {scanState !== 'pending' && <ScanProgress view={current} state={scanState} />}
         <Inline space="space.150" shouldWrap alignBlock="center">
-          <Lozenge appearance={covered ? 'success' : 'moved'} testId="history-coverage">{coverage}</Lozenge>
+          {!scanning && !sameStep && <Lozenge appearance={covered ? 'success' : 'moved'} testId="history-coverage">
+            {coverage}
+          </Lozenge>}
           <Text>{summary}</Text>
         </Inline>
         <Text>{'Posted ' + counts.posted + ' · Pending ' + counts.pending + ' · Blocked ' + counts.blocked +
           ' · Excluded ' + counts.excluded + ' · Corrected ' + counts.corrected + ' · Verified ' + counts.verified}</Text>
-        {!covered && <SectionMessage appearance="warning" testId={ids.gaps} title="Coverage gaps">
+        {!covered && (!scanning || gaps.length > 0) && <SectionMessage appearance="warning" testId={ids.gaps} title="Coverage gaps">
           <Box>
-            {recall.gaps.map((gap, i) => <Text key={gap}>{(i + 1) + '. ' + gapText(gap) + '. '}</Text>)}
-            <Text>{nextCursor ? 'More results are waiting.' : 'Scan the scope to check for remaining work.'}</Text>
+            {gaps.map((gap, i) => <Text key={gap}>{(i + 1) + '. ' + gapText(gap) + '. '}</Text>)}
+            {!scanning && <Text>{nextCursor ? 'More results are waiting.' : 'Scan the scope to check for remaining work.'}</Text>}
           </Box>
         </SectionMessage>}
-        {nextCursor && <Stack space="space.050">
+        {nextCursor && !scanning && <Stack space="space.050">
           <Label {...runLabel}>Scan run ID</Label>
           <Textfield id="history-run" testId="history-run" value={savedRunId ?? enteredRunId}
             isDisabled={busy || !!sameStep || !!savedRunId}
             onChange={event => setResume({ id: recall.id, runId: event.target.value })} />
-          <Text>{savedRunId ? 'Resume scan to continue from the last saved step.'
-            : 'Resume with the original run ID. Keep it if you leave this page.'}</Text>
+          {!needsReload && <Text>{savedRunId ? 'Resume scan to continue from the last saved step.'
+            : 'Resume with the original run ID. Keep it if you leave this page.'}</Text>}
         </Stack>}
         {notice}
-        <Text testId="history-instruction">{canClose && !ready ? 'Check the saved status before closing.' : instruction}</Text>
+        <Text testId="history-instruction">{scanning ? 'Keep History open. Each step saves automatically.'
+          : needsReload ? 'Reload history to check the saved status.'
+          : sameStep ? 'Reload history to check whether the last step was saved.' : instruction}</Text>
         <Inline space="space.100" shouldWrap>
           {open && <Button appearance={ready ? 'default' : 'primary'} testId={ids.scan}
             isDisabled={busy || needsReload || (!!nextCursor && !runId)} onClick={() => run('scan')}>
-            {pending === 'scan' ? 'Scanning…' : sameStep ? 'Retry scan' : scanLabel}
+            {scanning ? 'Scanning…' : sameStep && !nextCursor ? 'Retry scan' : scanLabel}
           </Button>}
           {reload}
           {open && <Button testId={ids.close} appearance={ready ? 'primary' : 'default'}

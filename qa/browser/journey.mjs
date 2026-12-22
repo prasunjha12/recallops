@@ -85,16 +85,10 @@ export async function runJourney(page, { mock = false, activate = target => targ
   await expect(scan).toHaveText('Start scan');
   await expect(close).toBeDisabled();
   await activate(scan);
-  await expect(id(testIds.gaps)).toContainText('Scan interrupted');
-  const run = await id('history-run').inputValue();
-  expect(run).toBeTruthy();
-  await expect(close).toBeDisabled();
-  await page.reload();
+  // The first click reaches the lost cursor response automatically.
+  await expect(scan).toHaveText('Resume scan');
+  await expect(id('history-run')).toHaveValue(steps[0].runId);
   await expect(id(testIds.gaps)).toContainText('More results');
-  await expect(close).toBeDisabled();
-  await expect(scan).toBeDisabled();
-  await page.getByLabel('Scan run ID').fill(run);
-  await activate(scan);
   await expect(id('history-message')).toContainText('Retry the same step');
   await expect(close).toBeDisabled();
   await capture('interrupted');
@@ -130,11 +124,10 @@ export async function runJourney(page, { mock = false, activate = target => targ
   for (let i = 0; i < 2; i++) {
     await expect(scan).toHaveText('Rescan');
     await activate(scan);
-    await expect(id(testIds.gaps)).toBeVisible();
-    await expect(close).toBeDisabled();
-    await expect(scan).toHaveText('Resume scan');
-    await activate(scan);
+    await expect(id('history-event-scan')).toHaveCount(4 + 2 * i);
     await expect(id('history-coverage')).toHaveText('Coverage complete');
+    expect(steps.at(-1).runId).toBe(steps.at(-2).runId);
+    expect(steps.at(-1).revision).toBe(steps.at(-2).revision + 1);
     await page.reload();
     await expect(posted).toHaveCount(1);
     await expect(posted).toContainText(after[0].corrections[0]);
