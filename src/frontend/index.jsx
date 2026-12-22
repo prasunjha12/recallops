@@ -41,7 +41,9 @@ function ConnectedSetup(props) {
   return <Setup {...props} discover={query => invoke('discover', query)} />;
 }
 
-const slots = { setup: ConnectedSetup, review: Review, actions: Actions, history: History };
+/** @param {ViewProps<React.ReactElement>} props */
+const NativeActions = props => <Actions {...props} bridge={invoke} />;
+const slots = { setup: ConnectedSetup, review: Review, actions: NativeActions, history: History };
 const tabs = /** @type {const} */ ([
   ['/dashboard', 'Dashboard'], ['/setup', 'Setup'], ['/review', 'Review'], ['/history', 'History']
 ]);

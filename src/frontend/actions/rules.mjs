@@ -1,5 +1,16 @@
-import { validateCommand } from '../../../contracts/client.mjs';
+import { resultOf, validateCommand } from '../../../contracts/client.mjs';
 import { correctionText } from '../../../contracts/model.mjs';
+import { oneOf, shape, text, union } from '../../../contracts/schema.mjs';
+
+const target = { requestKey: text, message: text };
+const verified = { ...target, reporter: text, status: oneOf('open', 'closed') };
+const audience = union(
+  shape({ ...verified, manual: oneOf(false), previewId: text }, { displayName: text }),
+  shape({ ...verified, manual: oneOf(true), reason: oneOf('closed', 'manual', 'project') }, { displayName: text }),
+  shape({ ...target, manual: oneOf(true), reason: oneOf('unverified') })
+);
+export const deliveryResult = resultOf(audience);
+/** @typedef {import('../../../contracts/schema.mjs').Infer<typeof audience>} Audience */
 
 // Pure rules for the actions screen. The contract decides what is offered; the server decides what happens.
 
@@ -9,7 +20,7 @@ import { correctionText } from '../../../contracts/model.mjs';
 /** @typedef {import('../../../contracts/client.mjs').Code} Code */
 /** @typedef {import('../../../contracts/client.mjs').Input<'decide'>} Decision */
 /** @typedef {import('../../../contracts/ui.mjs').ViewProps['deliveryMode']} DeliveryMode */
-/** @typedef {'approve'|'decide'|'check'|'reload'} Operation */
+/** @typedef {'approve'|'decide'|'check'|'reload'|'review'} Operation */
 
 /** Fixed codes only, because reasons are kept in the audit history. */
 export const excludeReasons = Object.freeze([

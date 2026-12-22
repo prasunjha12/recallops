@@ -119,6 +119,9 @@ test('exported handler uses user routes, immutable KVS and fresh delivery settin
   expect(await invoke('approve', { ...approved, actorId: actor })).toEqual(error('INVALID'));
   expect(claims(s)).toHaveLength(0);
   expect(s.posts).toHaveLength(0);
+  const offer = success(await invoke('get', { preview: command, expectedDelivery: 'approved' }));
+  expect(offer).toMatchObject({ reporter: 'reporter', message: correctionText(source()), requestKey: keys.A });
+  approved.previewId = offer.previewId;
   const result = success(await invoke('approve', approved));
   expect(finding(result, keys.A).state).toBe('posted');
   expect(success(await invoke('get', latest))).toEqual(result);
@@ -203,7 +206,7 @@ test('S/A/B/D through Forge, independent counts, saved cursors, stale tab, verif
   expect(await s.invoke('approve', { ...command, recipient: 'other' })).toEqual(error('INVALID'));
   expect(await s.invoke('approve', { ...command, draftId: 'stale' })).toEqual(error('STALE'));
   expect(claims(s)).toHaveLength(0);
-  view = save(await s.invoke('approve', command));
+  view = save(await s.invoke('approve', await s.preview(view)));
   expect(finding(view, keys.A)).toMatchObject({ state: 'posted', publicCommentId: 'receipt' });
   expect(await s.invoke('approve', command)).toEqual(error('STALE'));
   const after = await s.observe();
@@ -262,7 +265,8 @@ test('open-only refuses closed A and permits only the reviewed open J', async ()
   const view = await s.scan(await s.start(['A', 'J']));
   expect(await s.invoke('approve', s.review(view))).toEqual(error('BLOCKED'));
   expect(s.posts).toHaveLength(0);
-  const posted = success(await s.invoke('approve', s.review(view, keys.J)));
+  delete s.config.reply;
+  const posted = success(await s.invoke('approve', await s.preview(view, keys.J)));
   expect(finding(posted, keys.J).state).toBe('posted');
   expect(s.posts).toEqual([{ key: keys.J, body: correctionText(source()), public: true }]);
   expect(claims(s)).toHaveLength(1);
@@ -346,7 +350,7 @@ test('a correction during the post-reservation recipient check is visible to the
       if (path === request + '/participant') s.correct(keys.A);
     };
   };
-  const saved = success(await s.invoke('approve', s.review(view)));
+  const saved = success(await s.invoke('approve', await s.preview(view)));
   expect(finding(saved, keys.A).state).toBe('blocked');
   expect(claims(s)).toHaveLength(1);
   expect(s.posts).toHaveLength(0);
@@ -357,6 +361,7 @@ test('server receipt of exact approval and proof of one recipient are required b
   const view = await s.scan(await s.start(['A']));
   const command = s.review(view);
   const approved = s.config.reply;
+  const envelope = await s.preview(view);
   delete s.config.reply;
   expect(await s.invoke('approve', command)).toEqual(error('BLOCKED'));
   for (const change of [
@@ -364,14 +369,14 @@ test('server receipt of exact approval and proof of one recipient are required b
     { message: 'altered' }, { draftId: 'stale' }, { recipientsReviewed: false }, { expiresAt: s.state.now }
   ]) {
     s.config.reply = { ...approved, ...change };
-    expect(await s.invoke('approve', command)).toEqual(error('BLOCKED'));
+    expect(await s.invoke('approve', envelope)).toEqual(error('BLOCKED'));
   }
   s.config.reply = approved;
   s.state.complete = false;
-  expect(await s.invoke('approve', command)).toEqual(error('BLOCKED'));
+  expect(await s.invoke('approve', envelope)).toEqual(error('BLOCKED'));
   s.state.complete = true;
   s.state.participants = [{ accountId: 'extra' }];
-  expect(await s.invoke('approve', command)).toEqual(error('BLOCKED'));
+  expect(await s.invoke('approve', envelope)).toEqual(error('BLOCKED'));
   expect(claims(s)).toHaveLength(0);
   expect(s.posts).toHaveLength(0);
 });
@@ -389,7 +394,7 @@ test.each([
   const key = name === 'workflow' ? keys.J : keys.A;
   const view = await s.scan(await s.start([name === 'workflow' ? 'J' : 'A']));
   s.state.afterCreate = k => { if (k.startsWith('p03:claim:')) change(s); };
-  const reply = await s.invoke('approve', s.review(view, key));
+  const reply = await s.invoke('approve', await s.preview(view, key));
   expect(results.approve(reply)).toBe(true);
   expect(reply.ok ? finding(reply.data, key).state : reply.error.code).toBe(expected);
   expect(claims(s)).toHaveLength(1);
@@ -398,7 +403,7 @@ test.each([
 
 test('simultaneous approvals have one winner and one create-only collision', async () => {
   const s = site();
-  const command = s.review(await s.scan(await s.start(['A'])));
+  const command = await s.preview(await s.scan(await s.start(['A'])));
   const responses = await Promise.all([s.invoke('approve', command), s.invoke('approve', command)]);
   expect(responses.map(r => r.ok ? 'posted' : r.error.code).sort()).toEqual(['BUSY', 'posted']);
   expect(s.state.collisions).toBe(1);
@@ -409,7 +414,7 @@ test('simultaneous approvals have one winner and one create-only collision', asy
 
 test.each(['claim', 'post'])('lost %s acknowledgment is never retried, including after reload', async fault => {
   const s = site();
-  const command = s.review(await s.scan(await s.start(['A'])));
+  const command = await s.preview(await s.scan(await s.start(['A'])));
   s.state.lost = fault === 'post';
   s.state.afterCreate = key => {
     if (key.startsWith('p03:claim:') && fault === 'claim') throw new Error('Unknown claim result');
@@ -427,7 +432,7 @@ test.each(['claim', 'post'])('lost %s acknowledgment is never retried, including
 
 test.each([403, 429])('a rejected POST (%i) consumes the claim and stays blocked', async refusal => {
   const s = site();
-  const command = s.review(await s.scan(await s.start(['A'])));
+  const command = await s.preview(await s.scan(await s.start(['A'])));
   s.state.refusal = refusal;
   const saved = success(await s.invoke('approve', command));
   expect(finding(saved, keys.A).state).toBe('blocked');
@@ -492,7 +497,7 @@ test('revocation while replaying the final journal prevents a post', async () =>
       if (path === request + '/comment') s.state.afterGet = () => { s.state.allowed = false; };
     };
   };
-  const result = await s.invoke('approve', s.review(view));
+  const result = await s.invoke('approve', await s.preview(view));
   expect(result.ok).toBe(false);
   expect(claims(s)).toHaveLength(1);
   expect(s.posts).toHaveLength(0);
@@ -522,7 +527,7 @@ test('measure permission reuse with the same synthetic 1 ms API delay and uncach
     }
     const scan = await time(() => s.invoke('scan', step(started, 'measure')));
     const complete = await s.scan(scan.view);
-    const command = s.review(complete);
+    const command = await s.preview(complete);
     const approval = await time(() => s.invoke('approve', command));
     expect(approval.view.counts.posted).toBe(1);
     return { scan: scan.sample, approval: approval.sample };

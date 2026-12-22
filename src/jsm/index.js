@@ -28,14 +28,15 @@ const ok = data => ({ ok: /** @type {true} */ (true), data });
  * B01 · JSM evidence reader and public reply writer over an injected user-context transport.
  * The composition root must hand `thread` to the Reader and `publicReply` only to the Sender.
  * The reader half can only issue GET requests; it never sees the POST capability.
- * @type {import('../../contracts/ports.mjs').Factories['createJsm']}
+ * @param {Parameters<import('../../contracts/ports.mjs').Factories['createJsm']>[0] &
+ *   {canPost?:() => Promise<boolean>}} options
  */
-export function createJsm({ jsm, deliveryMode, authorMode }) {
+export function createJsm({ jsm, deliveryMode, authorMode, canPost }) {
   if (typeof jsm !== 'function') throw new TypeError('createJsm requires an injected transport');
   /** @type {(context:Context, path:string, query?:Record<string,string>) => Promise<import('../../contracts/ports.mjs').Response>} */
   const get = (context, path, query) => jsm({ context, method: 'GET', path, ...(query && { query }) });
   const thread = readThread(get, authorMode);
-  const publicReply = writeReply(jsm, deliveryMode);
+  const publicReply = writeReply(jsm, deliveryMode, canPost);
   return Object.freeze({ thread, publicReply });
 }
 
@@ -135,9 +136,10 @@ async function resolveRoles(get, context, projectKey, comments, reporter, author
 /**
  * Posts exactly once per call. Never retries, never reads or echoes private content.
  * @param {Transport} jsm @param {Modes['deliveryMode']} deliveryMode
+ * @param {() => Promise<boolean>} [canPost]
  * @returns {import('../../contracts/ports.mjs').Call<'Writer.publicReply'>}
  */
-function writeReply(jsm, deliveryMode) {
+function writeReply(jsm, deliveryMode, canPost) {
   const schema = ports['Writer.publicReply'];
   return async args => {
     if (!schema.input(args)) return fail('INVALID');
@@ -152,11 +154,20 @@ function writeReply(jsm, deliveryMode) {
         return fail('BLOCKED');
       }
     }
+    // The native delivery guard runs after the final open-only lookup.
+    if (canPost !== undefined) {
+      try {
+        if (await canPost() !== true) return fail('BLOCKED');
+      } catch {
+        return fail('BLOCKED');
+      }
+    }
+    const message = correctionText({ replacement });
     /** @type {import('../../contracts/ports.mjs').Response} */
     let response;
     try {
       response = await jsm({ context, method: 'POST', path: paths.comments(requestKey),
-        body: { body: correctionText({ replacement }), public: true } });
+        body: { body: message, public: true } });
     } catch {
       return fail('UNCERTAIN'); // The platform may have accepted it; never resend blindly.
     }
@@ -167,10 +178,10 @@ function writeReply(jsm, deliveryMode) {
     if (status === 409 || status === 422) return fail('BLOCKED');
     if (status < 200 || status >= 300) return fail('UNCERTAIN');
     const record = typeof body === 'object' && body !== null ? /** @type {Record<string, unknown>} */ (body) : {};
-    const commentId = typeof record.id === 'number' ? String(record.id)
+    const commentId = typeof record.id === 'number' && Number.isSafeInteger(record.id) && record.id > 0 ? String(record.id)
       : typeof record.id === 'string' && record.id.trim() ? record.id : null;
     // Success requires proof of a public comment with an ID. Anything less is uncertain.
-    if (record.public !== true || !commentId) return fail('UNCERTAIN');
+    if (record.public !== true || !commentId || ('body' in record && record.body !== message)) return fail('UNCERTAIN');
     const result = ok({ public: /** @type {true} */ (true), commentId });
     return schema.result(result) ? result : fail('UNCERTAIN');
   };

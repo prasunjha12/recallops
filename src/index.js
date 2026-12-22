@@ -4,19 +4,20 @@ import { asUser, route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { makeResolver } from '@forge/resolver';
 import { inputs, isMethod, methods } from '../contracts/client.mjs';
-import { list, oneOf, positive, record, shape, text, union, utc } from '../contracts/schema.mjs';
+import { list, oneOf, positive, record, shape, text, union } from '../contracts/schema.mjs';
 import { createAuth, hasIdentity } from './resolvers/auth.js';
 import { discover } from './resolvers/discover.js';
 import { createHandlers, fail } from './resolvers/handlers.js';
 import { createStore } from './storage/index.js';
 import { createJsm } from './jsm/index.js';
-import { paths, reporterOf, statusOf } from './jsm/mapping.js';
+import { paths } from './jsm/mapping.js';
 import { createConfluence } from './confluence/index.js';
 import { classify } from './intelligence/index.js';
 import { createScanner, withPageMetadata } from './orchestration/index.js';
-import { checkPin, thread as readThread } from './orchestration/reads.js';
 import { authorize } from './orchestration/state.js';
-import { createSender } from './corrections/index.js';
+import {
+  approvalRequest, manualRequest, previewDelivery, previewRequest, reviewedReply, sendDelivery
+} from './resolvers/delivery.js';
 
 /** @import { Context, Runtime, Storage, Store, Transport, Transports, Sender, Reply } from '../contracts/ports.mjs' */
 /** @import { Input, Method } from '../contracts/client.mjs' */
@@ -24,7 +25,6 @@ import { createSender } from './corrections/index.js';
 /** @import { Dependencies } from './orchestration/state.js' */
 /** @template G @typedef {import('../contracts/schema.mjs').Infer<G>} Infer */
 /** @typedef {Infer<typeof isInstallation>} Installation */
-/** @typedef {NonNullable<Infer<typeof isReviewed>['reply']>} ReviewedReply */
 
 // SDK bindings are server-only. No tenant, role, mode or recipient comes from invoke payloads.
 /** @typedef {{api:{asUser:typeof asUser}, kvs:Pick<typeof kvs, 'get'|'set'>,
@@ -36,10 +36,7 @@ const isReviewed = shape({
   modes: shape({ sourceMode: oneOf('manual', 'page'), authorMode: oneOf('self', 'verified'), deliveryMode: delivery }),
   pages: list(shape({ pageId: text, oldVersion: positive, affectedVersion: text, variants: list(text) }))
 }, {
-  reply: shape({
-    actorId: text, requestKey: text, issueId: text, reporter: text, message: text, recipientsReviewed: oneOf(true),
-    expiresAt: utc, recallId: text, revision: positive, findingId: text, evidenceRevision: positive, draftId: text
-  })
+  reporterOnlyProjects: list(text), reply: reviewedReply
 });
 const isStandard = shape({
   installationId: text, access: oneOf('standard'),
@@ -214,33 +211,6 @@ function metadata(installation, context, { pageId, oldVersion, affectedVersion: 
   return { affectedVersion, variants };
 }
 
-/** v1 only names a request. Require separate, exact server-side approval for
- * one reporter and no participants. Missing or incomplete proof is a veto.
- * @param {Transport} jsm @param {Parameters<Sender['approve']>[0]} args
- * @param {ReviewedReply|undefined} reply @param {Runtime} runtime */
-async function audience(jsm, { context, command, view }, reply, runtime) {
-  const finding = view.findings.find(f => f.id === command.findingId);
-  if (!reply || !finding || !text(reply.reporter) || !text(reply.issueId) || reply.recipientsReviewed !== true ||
-      !utc(reply.expiresAt) || !(Date.parse(reply.expiresAt) > Date.parse(runtime.now())) || reply.actorId !== context.actorId ||
-      reply.requestKey !== finding.targetId || reply.message !== finding.draft ||
-      reply.recallId !== command.recallId || reply.revision !== command.revision ||
-      reply.findingId !== command.findingId || reply.evidenceRevision !== command.evidenceRevision ||
-      reply.draftId !== command.draftId) return false;
-  const path = paths.request(reply.requestKey);
-  try {
-    const request = await jsm({ context, method: 'GET', path });
-    const { body } = request;
-    if (request.status !== 200 || !record(body) || body.issueKey !== reply.requestKey ||
-        body.issueId !== reply.issueId || reporterOf(body) !== reply.reporter) return false;
-    const participants = await jsm({ context, method: 'GET', path: path + '/participant' });
-    return participants.status === 200 && record(participants.body) && participants.body.isLastPage === true &&
-      participants.body.start === 0 && participants.body.size === 0 &&
-      Array.isArray(participants.body.values) && !participants.body.values.length && statusOf(body);
-  } catch {
-    return false;
-  }
-}
-
 /** People see page links, not numeric space IDs. Look up the space of the first selected copy as
  * the current user. P02 still requires every copy to be readable and in that one space.
  * @param {Transport} wiki @param {Context} context @param {Input<'start'>} command */
@@ -255,15 +225,14 @@ async function withSpace(wiki, context, command) {
 }
 
 /** @param {Platform} platform @param {Installation} installation @param {Context} context
- * @param {Method} method @param {unknown} command */
-function compose(platform, installation, context, method, command) {
+ * @param {Method} method @param {unknown} command @param {string} [previewId] @param {boolean} [manualOnly] */
+function compose(platform, installation, context, method, command, previewId, manualOnly) {
   const { modes } = installation;
-  const reply = 'reply' in installation ? installation.reply : undefined;
   const runtime = platform.runtime ?? { now: () => new Date().toISOString(), newId: randomUUID };
   const raw = forgePorts(platform, context);
   const proofs = invocationProofs(raw, platform.cacheReads);
   const auth = createAuth({ ...proofs, ...modes });
-  const { thread, publicReply } = createJsm({ jsm: raw.jsm, ...modes });
+  const { thread } = createJsm({ jsm: raw.jsm, ...modes });
   const reader = { thread, ...createConfluence({ wiki: raw.wiki }) };
   const journal = createStore({ storage: raw.storage, ...runtime });
 
@@ -322,46 +291,14 @@ function compose(platform, installation, context, method, command) {
   /** @type {Dependencies} */
   const deps = { ...runtime, ...modes, auth, reader, store, matcher: { classify } };
 
+  const policy = { ...installation, jsm: raw.jsm, kvs: platform.kvs, now: runtime.now };
   /** @type {Sender} */
   const sender = {
     async approve(args) {
-      // Claims and posting need operator-confirmed capabilities, which the standard profile never has.
-      if ('access' in installation) return { ok: false, error: { code: 'BLOCKED' } };
+      if ('access' in installation || manualOnly) return { ok: false, error: { code: 'BLOCKED' } };
       const { recall } = args.view;
-      const workflow = await audience(raw.jsm, args, reply, runtime);
-      if (!workflow || workflow === 'unknown' || (modes.deliveryMode === 'open-only' && workflow !== 'open')) {
-        return { ok: false, error: { code: 'BLOCKED' } };
-      }
-      return createSender({
-        ...deps,
-        store: {
-          ...store,
-          // guardedWrite clears proofs before B04's post-reservation recheck.
-          claim: entry => guardedWrite(recall, authorized => authorized.claim(entry))
-        },
-        writer: {
-          async publicReply(entry) {
-            // B04's last revision load can replay many KVS records. Recheck
-            // the selection and exact audience after that wait, then compare
-            // the full thread again in case a correction arrived meanwhile.
-            const access = await allowed(recall);
-            if (!access.ok) return access;
-            if (!reply || entry.requestKey !== reply.requestKey ||
-                workflow !== await audience(raw.jsm, args, reply, runtime)) {
-              return { ok: false, error: { code: 'BLOCKED' } };
-            }
-            const pin = await checkPin(reader, context, recall.source);
-            const current = await readThread(reader, context, recall.scope, entry.requestKey);
-            const seen = args.view.evidence.filter(item => item.targetId === entry.requestKey);
-            if (!pin.ok || !current.ok || current.data.status !== workflow ||
-                !isDeepStrictEqual(current.data.evidence, seen) ||
-                !(Date.parse(reply.expiresAt) > Date.parse(runtime.now()))) {
-              return { ok: false, error: { code: 'BLOCKED' } };
-            }
-            return publicReply(entry).finally(proofs.clear);
-          }
-        }
-      }).approve(args);
+      return sendDelivery(policy, args, previewId, deps, () => allowed(recall),
+        entry => guardedWrite(recall, authorized => authorized.claim(entry))).finally(proofs.clear);
     }
   };
   // On start, the reviewer's stated version is the one to confirm. A missing one stays refused.
@@ -370,23 +307,33 @@ function compose(platform, installation, context, method, command) {
     if (stated === 'unspecified') throw new Error('No stated version');
     return metadata(installation, identity, { ...selection, ...(stated && { affectedVersion: stated }) });
   })({
-    ...deps, sender, scanner: createScanner(deps)
+    ...deps, sender, scanner: createScanner(deps),
+    // This explicit fallback only removes capability. It cannot select a sending mode.
+    ...(manualOnly && { deliveryMode: 'manual' })
   });
   // P02 performs the last disclosure check after Operations returns. Never
   // answer that check from an earlier phase, even for a read-only invocation.
   /** @template T,R @param {(input:T)=>Promise<R>} operation */
   const guard = operation => (/** @type {T} */ input) => operation(input).finally(proofs.clear);
-  return createHandlers({ auth, operations: {
+  const handlers = createHandlers({ auth, operations: {
     source: guard(operations.source), start: guard(operations.start), get: guard(operations.get),
     scan: guard(operations.scan), decide: guard(operations.decide), approve: guard(operations.approve),
     close: guard(operations.close)
   } });
+  /** @param {Input<'approve'>} target */
+  async function preview(target) {
+    const result = await handlers.get({ context, payload: { recallId: target.recallId } });
+    if (!result.ok) return result;
+    const view = result.data;
+    if (!view) return fail('DENIED');
+    return previewDelivery(policy, { context, command: target, view }, () => allowed(view.recall));
+  }
+  return { handlers, preview };
 }
 
 // The native bridge optionally wraps a v1 command. Only successful bootstrap
 // reads return presentation modes. The approval echo can only veto a stale tab.
 const bootstrap = shape({ command: shape({ latest: oneOf(true) }) });
-const approval = shape({ command: inputs.approve, expectedDelivery: delivery });
 
 /** @param {Platform} platform */
 export function createHandler(platform) {
@@ -395,8 +342,11 @@ export function createHandler(platform) {
   for (const method of /** @type {const} */ ([...methods, 'discover'])) {
     bindings[method] = async ({ context, payload }) => {
       const initial = method === 'get' && bootstrap(payload);
-      const review = method === 'approve' && approval(payload);
-      const command = initial || review ? payload.command : payload;
+      const previewing = method === 'get' && previewRequest(payload);
+      const review = method === 'approve' && approvalRequest(payload);
+      const manual = method === 'approve' && manualRequest(payload);
+      const command = previewing ? { recallId: payload.preview.recallId }
+        : initial || review || manual ? payload.command : payload;
       if (method !== 'discover' && !inputs[method](command)) return fail('INVALID');
       const identity = { actorId: context.accountId, installationId: context.installation?.ari?.installationId };
       if (!hasIdentity(identity)) return fail('DENIED');
@@ -407,10 +357,12 @@ export function createHandler(platform) {
         const raw = forgePorts(platform, identity);
         return discover({ context: identity, payload, modes, raw, proofs: invocationProofs(raw, platform.cacheReads) });
       }
-      if (review && payload.expectedDelivery !== modes.deliveryMode) return fail('STALE');
+      if ((review || manual || previewing) && payload.expectedDelivery !== modes.deliveryMode) return fail('STALE');
       const selected = method === 'start' && inputs.start(command) && modes.sourceMode === 'page'
         ? await withSpace(forgePorts(platform, identity).wiki, identity, command) : command;
-      const handlers = compose(platform, structuredClone(installation), identity, method, selected);
+      const { handlers, preview } = compose(platform, structuredClone(installation), identity, method, selected,
+        review ? payload.previewId : undefined, manual);
+      if (previewing) return preview(structuredClone(payload.preview));
       const result = await handlers[method]({ context: identity, payload: selected });
       if (!initial || !result.ok) return result;
       return { result, sourceMode: modes.sourceMode, deliveryMode: modes.deliveryMode };
