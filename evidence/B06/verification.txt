@@ -1,4 +1,4 @@
-B06 · synthetic fixtures v1 · ccbb064 · Node 24.24.0
+B06 · synthetic fixtures v1 · 0daa163 · Node 24.24.0
 
 npx vitest run checks/B06/check.test.js --reporter=verbose
 Synthetic comment labels 16/16
@@ -15,9 +15,10 @@ A and B total/public [{"before":{"total":2,"public":1},"after":{"total":3,"publi
 ✓ checks/B06/check.test.js > rejects internal excerpt without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects internal body in public field without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects unapproved reply text without echoing input 0ms
-✓ checks/B06/check.test.js > rejects wrong public ID without echoing input 0ms
+✓ checks/B06/check.test.js > rejects case change in newly approved text without echoing input 0ms
+✓ checks/B06/check.test.js > rejects wrong public ID without echoing input 1ms
 ✓ checks/B06/check.test.js > rejects backdated correction without echoing input 0ms
-✓ checks/B06/check.test.js > rejects customer instead of agent without echoing input 1ms
+✓ checks/B06/check.test.js > rejects customer instead of agent without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects private instead of public without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects old ID swapped at constant count without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects workflow reopened without echoing input 0ms
@@ -29,28 +30,39 @@ A and B total/public [{"before":{"total":2,"public":1},"after":{"total":3,"publi
 ✓ checks/B06/check.test.js > rejects missing rescan without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects partial history without echoing input 0ms
 ✓ checks/B06/check.test.js > rejects duplicate of earlier correction without echoing input 0ms
+✓ checks/B06/check.test.js > rejects a repeat after a later public correction with a lowercase template 1ms
+✓ checks/B06/check.test.js > rejects a repeat after a later public correction with a reformatted replacement 1ms
+✓ checks/B06/check.test.js > rejects a repeat after a later public correction with a template with greeting 1ms
 Fixed sender controls 13 passed
-B06 · 263 assertions · synthetic evidence only
-✓ checks/B06/check.test.js > CLI accepts valid observations and fails closed on malformed or private input 146ms
+B06 · 283 assertions · synthetic evidence only
+✓ checks/B06/check.test.js > CLI accepts valid observations and fails closed on malformed or private input 151ms
 ✓ checks/B06/check.test.js > F03 accepts one public reply, refuses a stale tab and keeps D open through two rescans 9ms
 ✓ checks/B06/check.test.js > the injectable suite accepts fixed v1 envelopes and verifies attempts separately 9ms
 ✓ checks/B06/check.test.js > valid-looking success without transport evidence fails even on the approved target 3ms
 ✓ checks/B06/check.test.js > a sender that ignores fresh evidence, access or authorization must fail 6ms
 ✓ checks/B06/check.test.js > a duplicate attempt fails even when the fake writer refuses the extra delivery 1ms
+✓ checks/B06/check.test.js > manual approval without a reply cannot resolve A in the response, store or event log 2ms
+✓ checks/B06/check.test.js > reconciliation without a write requires the observed correction and its evidence ID 2ms
+✓ checks/B06/check.test.js > a posted event must agree with the independently observed reply 1ms
+✓ checks/B06/check.test.js > a stale approval cannot restore a ready draft after a lost acknowledgement 1ms
 ✓ checks/B06/check.test.js > a valid public delta cannot certify an invented ID, lost acknowledgement or private result 4ms
 Test Files  1 passed (1)
-Tests  33 passed (33)
+Tests  41 passed (41)
 
 npm run test:all
 ℹ tests 56
 ℹ pass 56
 ℹ fail 0
 Test Files  8 passed (8)
-Tests  258 passed (258)
+Tests  266 passed (266)
 
 npm run test:ui
-19 passed (6.6s)
+19 passed (5.6s)
 Playwright · 416 successful assertions
 
 ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint
 No issues found.
+
+Separate synthetic B04 replay · 0160134 · runSenderConformance(createSender) · exit 0
+13 scenarios passed
+approved=1, two-tabs=1, warning=0, stale-draft=0, stale-revision=0, stale-evidence=0, role-revoked=0, revoked-after-claim=0, already-corrected=0, source-changed=0, source-denied=0, manual=0, timeout=1
