@@ -10,14 +10,14 @@ The transport must call the product **as the current user** (for example `api.as
 |---|---|---|---|---|
 | 1. Request | `GET /rest/servicedeskapi/request/{key}` | none | `currentStatus.statusCategory`, `reporter.accountId`, `_links.agent` then `_links.web` (must be https) | Closed requests must remain readable. `DONE` maps to closed, `NEW` or `INDETERMINATE` to open, anything else to unknown. A missing https link returns PARTIAL. |
 | 2. Comments (paged) | `GET /rest/servicedeskapi/request/{key}/comment` | `public=true`, `internal=true`, `start=<count so far>`, `limit=50` | `values[].id`, `values[].public`, `values[].body`, `values[].author.accountId`, `values[].created.iso8601` or `.epochMillis`, `isLastPage` | Pages are read until `isLastPage=true`. A non-advancing page or more than 40 pages returns PARTIAL. Internal comments are visible only to agents; confirm the reviewer account sees them. |
-| 3. Agent check (verified author mode only) | `GET /rest/api/3/user/permission/search` | `permissions=SERVICEDESK_AGENT`, `projectKey`, `accountId`, `maxResults=1` | array entries with `accountId` | Confirm the permission key and that `accountId` filtering is honoured. Any error leaves the role **unknown** (review only). |
+| 3. Agent check (verified author mode only) | `GET /rest/api/3/user/permission/search` | `permissions=SERVICEDESK_AGENT`, `projectKey`, `accountId`, `maxResults=1` | array entries with `accountId` | Confirm the permission key and that `accountId` filtering is honoured. An error never gives an agent role. The reporter falls back to customer and others to **unknown** (review only). |
 
 **Normalization:**
 - **Visibility:** only `public === true` keeps a body, which is trimmed and stored as `excerpt`. `public === false` maps to `internal` with no body. A missing or non-boolean flag maps to `unknown` with no body. Internal and unknown bodies are dropped inside the adapter and never returned, stored or logged.
 - **Roles:**
-  - the reporter is `customer`
-  - in `verified` mode, an author listed by the agent check is `agent`
-  - in `self` mode, only an author equal to the trusted `context.actorId` is `agent`
+  - in `verified` mode, an author listed by the agent check is `agent`, including an agent who is also the reporter
+  - in `self` mode, only an author equal to the trusted `context.actorId` is `agent`, including when they are the reporter
+  - otherwise the reporter is `customer`, also when the agent check fails
   - everyone else is `unknown`
 - **Timestamps:** `created` becomes contract UTC (`YYYY-MM-DDTHH:MM:SS[.mmm]Z`) without shifting the instant. `+0000`-style offsets are handled.
 - **IDs and links:** `evidenceId` = `<requestKey>:<commentId>`. `permalink` = the request's https link plus `?focusedCommentId=<commentId>`.
@@ -39,8 +39,9 @@ The transport must call the product **as the current user** (for example `api.as
 |---|---|---|
 | `POST /rest/servicedeskapi/request/{key}/comment` | `{"body": correctionText({replacement}), "public": true}` | 2xx and response `public === true` and a non-empty `id` (returned as `commentId` string) |
 
-- Exactly one transport call per invocation. **Never retried** by the adapter.
-- `deliveryMode` other than `approved` returns `BLOCKED` with zero calls (manual and open-only modes make no app posts).
+- At most one POST per invocation. **Never retried** by the adapter.
+- `manual`, or any unrecognized `deliveryMode`, returns `BLOCKED` with zero calls.
+- `open-only` first reads `GET /rest/servicedeskapi/request/{key}` and posts only if the status is open. A closed or unknown status, or a failed read, returns `BLOCKED` with no POST.
 - The body is only the fixed template built from the server-approved replacement. Invalid or extra input fields return `INVALID` with zero calls.
 
 **Errors (POST):**

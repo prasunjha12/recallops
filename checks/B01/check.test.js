@@ -5,6 +5,7 @@ import { ports } from '../../contracts/ports.mjs';
 import { correctionText } from '../../contracts/model.mjs';
 import { keys, scope, source, threads } from '../../fixtures/v1.mjs';
 import { classify } from '../../tools/fakes/views.mjs';
+import { classify as production } from '../../src/intelligence/index.js';
 
 // B01 · fixture transport only. Synthetic JSM-shaped bodies; no tenant, network or credentials.
 const CANARY = 'PRIVATE-CANARY';
@@ -131,7 +132,8 @@ describe('Reader.thread', () => {
     const result = await read(jsm, 'C');
     expect(result.ok).toBe(true);
     expect(result.data.evidence.map(e => e.authorRole)).toEqual(['customer']);
-    expect(calls.filter(c => c.path.includes('permission'))).toHaveLength(0);
+    // The reporter may be an agent, so exactly one check rules that out.
+    expect(calls.filter(c => c.path.includes('permission')).map(c => c.query.accountId)).toEqual([people.customer]);
   });
 
   test('E: both comment pages are exhausted, timestamps preserved, order kept', async () => {
@@ -179,6 +181,30 @@ describe('Reader.thread', () => {
     const other = createJsm({ jsm: transport().fn, deliveryMode: 'approved', authorMode: 'self', sourceMode: 'page' });
     const b = await other.thread({ context: { ...context, actorId: 'someone-else' }, scope: fullScope, requestKey: keys.B });
     expect(b.data.evidence[0].authorRole).toBe('unknown');
+  });
+
+  test('an agent who is also the reporter is still an agent, as in the live test project', async () => {
+    const own = { [keys.A]: { reporter: { accountId: people.agent }, currentStatus: { statusCategory: 'DONE' }, _links: { agent: `${site}/browse/A` } } };
+    for (const authorMode of ['verified', 'self']) {
+      const { jsm } = setup({ requestBody: own }, { authorMode });
+      const { data } = await read(jsm, 'A');
+      expect(data.evidence.find(e => e.visibility === 'public').authorRole).toBe('agent');
+      expect(classify({ source: source(), scope: fullScope, targetId: keys.A, evidence: data.evidence }).label).toBe('recommendation');
+      expect(production({ source: source(), scope: fullScope, targetId: keys.A, evidence: data.evidence }).data.label).toBe('recommendation');
+    }
+  });
+
+  test('a reporter without agent proof is a customer, never an agent', async () => {
+    const own = { [keys.A]: { reporter: { accountId: people.agent }, currentStatus: { statusCategory: 'DONE' }, _links: { agent: `${site}/browse/A` } } };
+    for (const agentCheck of [() => ({ status: 200, body: [] }), () => ({ status: 403, body: null }), () => { throw new Error('boom'); }]) {
+      const { jsm } = setup({ requestBody: own, agentCheck });
+      const { data } = await read(jsm, 'A');
+      expect(data.evidence.every(e => e.authorRole === 'customer')).toBe(true);
+      expect(production({ source: source(), scope: fullScope, targetId: keys.A, evidence: data.evidence }).data.label).toBe('ambiguous');
+    }
+    // In self mode a different reporter stays a customer, and only the acting user can be the agent.
+    const { jsm } = setup({}, { authorMode: 'self' });
+    expect((await read(jsm, 'C')).data.evidence.map(e => e.authorRole)).toEqual(['customer']);
   });
 
   test('missing public flag means unknown visibility and no excerpt', async () => {
@@ -295,8 +321,25 @@ describe('Writer.publicReply', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('manual and open-only delivery modes and invalid input make zero posts', async () => {
-    for (const deliveryMode of ['manual', 'open-only']) {
+  test('open-only mode posts once to an open request and never to any other', async () => {
+    const open = setup({}, { deliveryMode: 'open-only' });
+    expect((await open.jsm.publicReply({ ...args, requestKey: keys.J })).ok).toBe(true);
+    expect(open.calls.map(c => c.method)).toEqual(['GET', 'POST']);
+    const throwing = setup({ status: { [keys.J]: 503 } }, { deliveryMode: 'open-only' });
+    const unknown = setup({ requestBody: { [keys.J]: { currentStatus: { statusCategory: 'UNDEFINED' } } } }, { deliveryMode: 'open-only' });
+    const denied = setup({ status: { [keys.J]: 403 } }, { deliveryMode: 'open-only' });
+    for (const [{ jsm, calls }, requestKey] of [[setup({}, { deliveryMode: 'open-only' }), keys.A], [throwing, keys.J], [unknown, keys.J], [denied, keys.J]]) {
+      expect(await jsm.publicReply({ ...args, requestKey })).toEqual({ ok: false, error: { code: 'BLOCKED' } });
+      expect(calls.map(c => c.method)).toEqual(['GET']);
+    }
+    const lost = vi.fn(async () => { throw new Error(CANARY); });
+    const { publicReply } = createJsm({ jsm: lost, deliveryMode: 'open-only', authorMode: 'verified', sourceMode: 'page' });
+    expect(await publicReply({ ...args, requestKey: keys.J })).toEqual({ ok: false, error: { code: 'BLOCKED' } });
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  test('manual and unrecognized delivery modes and invalid input make zero calls', async () => {
+    for (const deliveryMode of ['manual', 'other', undefined]) {
       const { jsm, fn } = setup({}, { deliveryMode });
       expect(await jsm.publicReply(args)).toEqual({ ok: false, error: { code: 'BLOCKED' } });
       expect(fn).not.toHaveBeenCalled();

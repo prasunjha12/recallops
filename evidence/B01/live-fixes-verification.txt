@@ -1,0 +1,26 @@
+v24.24.0
+== npx vitest run checks/B01/check.test.js -> exit 0
+B01 · 186 assertions · synthetic transport only
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+== npm run typecheck -> exit 0
+== npm run test:all -> exit 0
+F01 v1 · 351 assertions passed · synthetic inputs only
+F02 v1 · 177 assertions · fixtures only
+F03 v1 · 537 assertions passed · synthetic fixtures only
+P01 assertions: 138
+U02 · 48 assertions passed · fixtures only
+B03 · 1304 assertions · synthetic evidence only
+B01 · 186 assertions · synthetic transport only
+ Test Files  7 passed (7)
+      Tests  228 passed (228)
+== npm run build -> exit 0
+Forge UI Kit and resolver compiled. Build ID d50d3b5fdc682866a4ddb1b05d4f2548bd47503923f2f4b3d5f1b65aff23c711
+== npm run test:ui -> exit 0
+  19 passed (15.2s)
+Playwright · 416 successful assertions
+== npm run lint -> exit 0
+== npx eslint --ext .js,.jsx,.mjs src/jsm checks/B01 -> exit 0
+== git diff --cached --check -> exit 0
+== ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint -> exit 0 (run by Shailesh on macOS, branch p2/b01-live-fixes)
+No issues found.
