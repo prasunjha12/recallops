@@ -1,12 +1,26 @@
 # recallOps project status
 
-**22 December 2026 IST · Foundation accepted · Wave 2 ready to start**
+**23 December 2026 IST · Codegeist submission** · [Reviewed main revision b4a849c](https://github.com/prasunjha12/recallops/commit/b4a849c)
+
+| Change on main | What reviewers can expect |
+| --- | --- |
+| [#55](https://github.com/prasunjha12/recallops/pull/55) | History advances one target at a time while open. Reload and resume interrupted scans. |
+| [#56](https://github.com/prasunjha12/recallops/pull/56) | Setup discovers candidates for review. Only selected IDs enter the recall. |
+| [#57](https://github.com/prasunjha12/recallops/pull/57) | Eligible sites can offer a recipient preview and a single human-approved send. Standard installs retain manual posting. |
+
+**Verification.** Combined fixture checks passed across reruns (89 Node and 437 Vitest tests), along with type checking and linting. The [development replay](../evidence/P05/live.md) covered manual delivery. See [standard profile](../evidence/R01/default-mode.md), [approval](../evidence/R01/manual-approval.md) and [delivery fixtures](../evidence/P05/automatic-delivery.md) for their separate scopes.
+
+**Deployment.** Forge showed a production deployment and separate development environments. The [installation link](https://tinyurl.com/recallops-codegeist) opened the correct recallOps installer. The deployed Git revision, a fresh external installation and production behavior of all three changes remain unverified here.
+
+## Historical foundation snapshot
+
+The following dispatch notes, ticket states and build counts describe the 22 December foundation milestone. For current testing use the [judge guide](../submission/final/judge-guide.md).
 
 Use [the accepted foundation](https://github.com/prasunjha12/recallops/commit/969c2ae77adb2016fcd7d91613746f9fa5f72c1b) for reproducible replay. Its SHA is `969c2ae77adb2016fcd7d91613746f9fa5f72c1b`. Follow the [branch instructions](../CONTRIBUTING.md#start-a-ticket) if a later dispatch names a new base.
 
 **Contract v1 · Fixtures only.** No foundation blocker remains. Live operations depend on Person 1 confirming authorization, target and supported modes in P01. The native workflow screens and independent install are still pending.
 
-## What can start
+## Original dispatch
 
 - [Person 1](person-1.md) can dispatch P01, P02 and P03 for platform checks, authorization and persistence.
 - [Person 2](person-2.md) can dispatch B01, B02 and B03 for readers and classification.
@@ -14,7 +28,7 @@ Use [the accepted foundation](https://github.com/prasunjha12/recallops/commit/96
 
 Readiness reflects satisfied dependencies. The issue board alone does not establish whether someone has begun local work. Wave 3 follows the P01 mode decision and each ticket's prerequisites. Wave 4 integrates the workflow in P05. Waves 5–7 cover release, independent replay and submission.
 
-## Ticket snapshot
+## Foundation ticket snapshot
 
 | Issue | Work | Owner | Depends on | Status |
 |---|---|---|---|---|
@@ -58,19 +72,20 @@ The ticket reports capture earlier branch states. F03's isolated Forge lint limi
 
 Local build ID: `edef4f44a327c3ff3fdee57aa9ec3405c45822645a86727a65cd57329931481d`. [Replay the checks](development.md#validation) from a clean clone.
 
-## Demo readiness
+## Demo readiness across subsequent milestones
 
 - [x] Synthetic replay classified A and B, assigned D and posted one simulated correction.
 - [x] Stale approval failed, two rescans kept reply counts stable, and closure required verifying D.
-- [ ] Prove native Jira access, restricted-user denial and approved live modes.
+- [x] Verify development agent access and restricted request denial in the [P01 probe](../evidence/P01/report.md).
 - [x] Run the same journey on authorized disposable records and confirm public counts independently. Manual delivery only. [Live replay](../evidence/P05/live.md)
 - [x] Verify persistence after reload and record the actual delivery path, including any manual steps. [Live replay](../evidence/P05/live.md)
 
 ## Release readiness
 
-- [ ] R01 freezes the candidate and verifies the external installation link.
+- [x] Confirm the shared installation URL opens the correct app.
+- [ ] Match the production candidate to a reviewed commit.
 - [ ] R02 independently installs and replays the judge journey.
-- [ ] R03 records the verified build and confirms submission with a receipt.
+- [ ] Confirm signed-out playback of the supplied [demo video](https://youtu.be/OkuFp5O85KI), check it against the installed version and retain the Devpost submission receipt.
 
 ## Maintaining this snapshot
 

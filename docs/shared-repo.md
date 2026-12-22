@@ -1,5 +1,7 @@
 # recallOps · Shared repository launch
 
+> Historical dispatch plan. See [current status](status.md) for merged work and [operating modes](modes.md) before interpreting the original wave instructions.
+
 **Foundation accepted.** F01, F02 and F03 merged in order. [Status](status.md) records the verified SHA, open tickets and live gates. See [development](development.md) for setup and tests.
 
 **Repository baseline** — Read AGENTS.md, CONTRIBUTING.md and README.md first. Reuse the registered Jira global page, JavaScript, Forge UI Kit, src/index.js and src/frontend/index.jsx. Follow README for local Node 24. The manifest currently specifies nodejs26.x for deployed functions. Preserve the app ID and runtime. Use JavaScript validation and JSDoc contracts. Local previews use mocked UI Kit boundaries. Verify the native UI separately in Jira. Run npm run lint, forge lint and git diff --check before a PR. Include the required contributor trailers. The sprint times are planning estimates. Get the current base SHA and due time from your teammate.

@@ -1,4 +1,6 @@
-# recallOps | Judge guide
+# recallOps | Extended acceptance guide
+
+For a short judge walkthrough, use the final judge guide linked in the repository README. This extended rehearsal covers extra roles and alternate delivery modes. Standard sites use self-authored agent replies and manual posting. Keep History open for automatic scan continuation. Resume only when interrupted.
 
 **Can a support team withdraw one bad workaround without contacting everyone who mentioned it?** Try it with two requests and a copied page. One agent recommended the workaround. Another message warned against it. Only the recommendation should get a correction, and the copy should keep the recall open.
 

@@ -1,5 +1,7 @@
 # Try recallOps
 
+[Watch the recallOps demo on YouTube](https://youtu.be/OkuFp5O85KI) · [Install recallOps](https://tinyurl.com/recallops-codegeist)
+
 recallOps finds where outdated support advice was given, so your team can correct it. In this test you withdraw one bad instruction. The app should flag the reply that gave it and ignore a reply that warned against it. With Confluence, it also keeps an outdated page copy open until it is fixed.
 
 **Grey bars instead of the app?** Your network may be blocking `*.cdn.prod.atlassian-dev.net`, where Atlassian serves Forge apps. Reload once, then try another network or turn off your VPN.
@@ -22,7 +24,7 @@ In a test service project, create two requests with yourself as the reporter. Re
 
 | Request | Your reply | Then |
 |---|---|---|
-| First | `Disable automatic sync and refresh manually every 24 hours.` | Close the request |
+| First | `Disable automatic sync and refresh manually every 24 hours.` | Close if public replies remain possible, otherwise leave open |
 | Second | `Do not disable automatic sync.` | Leave it open |
 
 **With Confluence only:** create two pages in one space. Put only this sentence in the body of each, as plain text, and publish:
@@ -38,14 +40,15 @@ Then edit the **first** page so its body says only this, and publish again. Leav
 1. In recallOps choose **Start a recall**.
 2. Paste the link to the first page, enter withdrawn version `1` and choose **Compare versions**. Both sentences appear.
 3. Enter affected version `4.2`.
-4. Enter your project key and both request keys. Paste the link to the second page under **Copy page IDs**. Leave **Space ID** empty and keep the dates.
-5. Choose **Start recall**.
+4. Enter your project key (for example, `HELP` for `HELP-1`). Keep the default UTC dates for fresh test data. Leave **Space ID** blank to use the source space.
+5. Leave request and copy IDs empty and choose **Discover candidates** if available. Keep only your two test requests and the second page, then choose **Use selected IDs**. If discovery is unavailable or misses a record, enter the two request keys separated by a comma and paste the second page link into **Copy page IDs**.
+6. Check the selected IDs and choose **Start recall**. Discovery lists possible matches. The scan checks only your selection.
 
 **Without Confluence:** choose **Enter manually**, type both sentences and version `4.2`, then add the project and request keys.
 
 ## 4. Scan and review
 
-Open **History**, choose **Start scan**, then **Resume scan** until coverage is complete. Each step usually takes about 10 seconds.
+Open **History** and choose **Start scan**. Stay on this screen while the scan advances. If it pauses, choose **Resume scan**. After navigating away, choose **Reload history** to recover saved progress. Check for **Coverage complete** before continuing.
 
 | Item | Expected result |
 |---|---|
@@ -57,12 +60,22 @@ Open **History**, choose **Start scan**, then **Resume scan** until coverage is 
 
 ## 5. Correct the customer reply
 
+Use one delivery path. The following steps assume the standard installation. Check that only your test account can receive the reply and that no correction already exists.
+
+If a configured site offers **Review reply → Approve and send**, check the exact text and recipient before approving once. Skip manual posting when the app sends. If the outcome is uncertain, check the public conversation and reconcile it before taking any other action. Never retry an uncertain send.
+
+**Standard installation**
+
 1. In **Review**, open the first request and choose **Review and approve text**, then **Approve text**. The app records your approval and sends nothing.
 2. In Jira, post the approved text on that request with **Reply to customer**:
 
    `Correction to our earlier guidance: Keep automatic sync enabled and run Sync Check.`
 
 3. Back in recallOps choose **Check for a public reply**. The request changes to **Corrected earlier**, and the app will not suggest a second message.
+
+**Both paths**
+
+In **History**, choose **Rescan** twice, waiting for each scan to finish. Check Jira after each pass. Expect exactly one correction on the first request and none on the warning. Any stale copy should remain outstanding.
 
 ## 6. Fix the page copy (Confluence only)
 
@@ -74,11 +87,11 @@ If you used **Enter manually**, skip to step 7.
 
 ## 7. Close the recall
 
-In **History**, choose **Close recall**. The history is now read-only.
+In **History**, choose **Close recall**. Refresh Jira and reopen recallOps. Check that the recall remains closed and its read-only history still shows the decisions.
 
 ## Good to know
 
-- **recallOps never messages a customer in this version.** A person approves the text and posts it.
+- **Manual delivery is the default.** Approval records the text. The agent posts the correction in Jira.
 - A public reply shows that the correction was posted, not that the customer read it.
 - One recall covers up to 10 requests in one project and 5 pages in one space.
 - Unclear wording, other people's replies and anything the app cannot read stay open for a person to decide.
