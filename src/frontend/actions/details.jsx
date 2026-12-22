@@ -31,12 +31,24 @@ function CopyText({ title, hint, text }) {
 /**
  * Step two of an approval: one request, the replacement and the exact message side by side.
  * @param {{finding:Finding, view:View, draft:string, manual:boolean, openOnly:boolean, busy:boolean, sending:boolean,
- *   onApprove:()=>void, onCancel:()=>void}} props
+ *   audience?:import('./rules.mjs').Audience, onApprove:()=>void, onCancel:()=>void}} props
  */
-export function ApprovalPreview({ finding, view, draft, manual, openOnly, busy, sending, onApprove, onCancel }) {
+export function ApprovalPreview({ audience, finding, view, draft, manual, openOnly, busy, sending, onApprove, onCancel }) {
   return <Box testId={previewId} backgroundColor="color.background.neutral" padding="space.150">
     <Stack space="space.150">
       <Heading as="h5" size="small">{manual ? 'Approve this text?' : `Send this reply to ${finding.targetId}?`}</Heading>
+      {audience && 'reporter' in audience && <Stack space="space.050">
+        <Heading as="h6" size="xsmall">{`${audience.requestKey} · ${audience.status}`}</Heading>
+        {audience.displayName && <Text>{audience.displayName}</Text>}
+        <Text testId="actions-recipient">{`Verified reporter · ${audience.reporter}`}</Text>
+        <Text>No other request participants.</Text>
+      </Stack>}
+      {audience?.manual && audience.reason !== 'manual' &&
+        <SectionMessage appearance="warning" title="Manual follow-up only">
+          <Text>{audience.reason === 'closed' ? 'Delivery is limited to open requests. This request is closed.'
+            : audience.reason === 'project' ? 'The operator has not enabled delivery for this reply.'
+              : 'The app could not verify a single recipient, request status or comment permission. Verify all three in Jira before posting.'}</Text>
+        </SectionMessage>}
       <Stack space="space.050">
         <Heading as="h6" size="xsmall">Approved replacement</Heading>
         <Text testId="actions-replacement">{view.recall.source.replacement}</Text>
@@ -48,6 +60,7 @@ export function ApprovalPreview({ finding, view, draft, manual, openOnly, busy, 
       <Text>{manual ? `The app will not post it. Before approving, check who can see this reply on ${finding.targetId} in Jira.` :
         `One public reply on ${finding.targetId}. Everyone who can see the request can read it.${
           openOnly ? ' It is sent only if the request is open.' : ''}`}</Text>
+      {audience && !manual && <Text>Review again if more than five minutes have passed.</Text>}
       <Inline space="space.100" shouldWrap>
         <Button testId={approveId} appearance="primary" isDisabled={busy} onClick={onApprove}>
           {sending ? (manual ? 'Recording…' : 'Sending…') : manual ? 'Approve text' : 'Approve and send'}
@@ -74,7 +87,7 @@ export function DeliveryState({ view, finding, manual }) {
         <Text>{`${blockedText(view, finding)} This finding stays open until someone follows up.`}</Text>
       </SectionMessage>
       <CopyText title="Reply to post yourself" text={text}
-        hint={`First check that ${finding.targetId} has no correction yet. After you reply, check for it here.`} />
+        hint={`Verify recipients, permission and workflow in Jira. Check that ${finding.targetId} has no correction yet. After you reply, check for it here.`} />
     </Stack>;
     case 'ready':
       if (!manual) return null;

@@ -36,7 +36,9 @@ const makeClient = deliveryMode => ({
   close: command => call('close', command)
 });
 
-const slots = { setup: Setup, review: Review, actions: Actions, history: History };
+/** @param {ViewProps<React.ReactElement>} props */
+const NativeActions = props => <Actions {...props} bridge={invoke} />;
+const slots = { setup: Setup, review: Review, actions: NativeActions, history: History };
 const tabs = /** @type {const} */ ([
   ['/dashboard', 'Dashboard'], ['/setup', 'Setup'], ['/review', 'Review'], ['/history', 'History']
 ]);

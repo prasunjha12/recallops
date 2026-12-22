@@ -37,6 +37,7 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
   const config = {
     installationId: tenant, modesConfirmed: true, permissionsConfirmed: true, durableClaims: true,
     modes: { sourceMode, deliveryMode, authorMode: 'self' },
+    reporterOnlyProjects: ['DEMO'],
     pages: [{ ...selection, affectedVersion: source().affectedVersion, variants: source().variants }]
   };
   const records = new Map();
@@ -47,7 +48,7 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
     author: { accountId: e.authorRole === 'agent' ? actor : 'reporter' }, created: e.at
   }))]));
   const state = {
-    now: epoch, allowed: true, reporter: 'reporter', participants: [], complete: true,
+    now: epoch, allowed: true, canComment: true, reporter: 'reporter', participants: [], complete: true,
     denied: '', limited: '', changedSource: false, lost: false, closed: false,
     reads: 0, collisions: 0, afterCreate: () => {}, afterRead: () => {}, afterGet: () => {}
   };
@@ -83,6 +84,10 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
       return state.allowed && user !== 'restricted' ? response({ values: [] }) : response(null, 403);
     }
     if (path === '/rest/api/3/mypermissions') {
+      if (query.get('permissions') === 'ADD_COMMENTS') {
+        return response({ permissions: { ADD_COMMENTS: { key: 'ADD_COMMENTS',
+          havePermission: state.canComment && comments.has(query.get('issueKey')) } } });
+      }
       return response({ permissions: { BROWSE_PROJECTS: { key: 'BROWSE_PROJECTS',
         havePermission: query.get('projectKey') === 'DEMO' && query.get('permissions') === 'BROWSE_PROJECTS' } } });
     }
@@ -108,7 +113,7 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
       const values = history.slice(start, start + 2);
       return response({ values, isLastPage: start + values.length === history.length });
     }
-    return response({ issueKey: key, issueId: 'issue-' + key, serviceDeskId: '10', reporter: { accountId: state.reporter },
+    return response({ issueKey: key, issueId: state.issueId ?? 'issue-' + key, serviceDeskId: '10', reporter: { accountId: state.reporter },
       _links: { agent: 'https://example.invalid/request/' + key },
       currentStatus: { statusCategory: key === keys.J && !state.closed ? 'NEW' : 'DONE' } });
   }
@@ -129,7 +134,7 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
     if (state.refusal) return response(null, state.refusal);
     correct(key, 'receipt', message.body);
     if (state.lost) throw new Error('Lost acknowledgment');
-    return response({ id: 'receipt', public: true }, 201);
+    return response({ id: 'receipt', public: true, body: state.receiptBody ?? message.body }, 201);
   };
 
   const platform = user => ({
@@ -160,6 +165,13 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
     } while (view.nextCursor);
     return view;
   }
+  // Same two envelopes used by the native UI, with no per-message operator setting.
+  async function preview(view, key = keys.A) {
+    const command = { ...target(view, key), draftId: finding(view, key).draftId };
+    const expectedDelivery = config.modes.deliveryMode;
+    const result = success(await invoke('get', { preview: command, expectedDelivery }));
+    return { command, expectedDelivery, ...(result.manual ? { manualOnly: true } : { previewId: result.previewId }) };
+  }
   // Simulate a separate server-held review. The browser only submits the v1 identifiers.
   function review(view, key = keys.A) {
     const { draft, draftId } = finding(view, key);
@@ -179,5 +191,5 @@ export function site({ sourceMode = 'page', deliveryMode = 'approved', cacheRead
       context: { installationId: tenant, actorId: actor }, scope: selected, requestKey
     })));
   }
-  return { config, calls, records, posts, state, correct, platform, invoke, start, scan, review, observe };
+  return { config, calls, records, posts, state, correct, platform, invoke, start, scan, preview, review, observe };
 }

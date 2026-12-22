@@ -3,7 +3,7 @@ import { Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@
 import { results } from '../../../contracts/client.mjs';
 import { findingReason, isActionable, labelNames, selected, stateNames, targetName } from '../review/present.mjs';
 import { ApprovalPreview, Decisions, DeliveryState } from './details.jsx';
-import { approval, approvedByHand, decision, failureText, isManual } from './rules.mjs';
+import { approval, approvedByHand, decision, deliveryResult, failureText, isManual } from './rules.mjs';
 
 /** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement>} Props */
 /** @typedef {import('../../../contracts/model.mjs').View} View */
@@ -17,12 +17,13 @@ const maxBatches = 20;
 /**
  * Approve or decide on one finding at a time. Nothing is sent without the second, explicit step,
  * and every result on screen comes from the server's view.
- * @param {Props} props
+ * @param {Props & {bridge?:typeof import('@forge/bridge').invoke}} props
  */
-export function Actions({ client, view, onChange, selectedId, onSelect, navigate, ownerId, deliveryMode }) {
+export function Actions({ bridge, client, view, onChange, selectedId, onSelect, navigate, ownerId, deliveryMode }) {
   const [pending, setPending] = useState(/** @type {Operation | ''} */ (''));
   const [notice, setNotice] = useState(/** @type {{id:string | null, text:string} | null} */ (null));
-  const [previewing, setPreviewing] = useState('');
+  const [preview, setPreview] = useState(
+    /** @type {{key:string, audience?:import('./rules.mjs').Audience}|null} */ (null));
   const [outdated, setOutdated] = useState(false);
   // A send with an unknown result. Stays locked until a check of the public history completes.
   const [unknown, setUnknown] = useState('');
@@ -62,7 +63,7 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
         // No usable answer. For an approval that means a reply may exist.
         reply = { ok: false, error: { code: 'UNCERTAIN' } };
       }
-      setPreviewing('');
+      setPreview(null);
       if (reply.ok) {
         setOutdated(false);
         if (operation === 'check') setUnknown('');
@@ -119,13 +120,13 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
 
   const busy = pending !== '';
   const { recall } = view;
-  const manual = isManual(view, deliveryMode);
+  const manual = isManual(view, deliveryMode) || approvedByHand(view, finding);
   const offer = approval(view, finding);
   const locked = unknown === recall.id + '/' + finding.id;
   const open = recall.phase === 'open' && isActionable(finding);
   // A changed draft or revision closes the preview, so an approval always matches what is shown.
-  const previewKey = offer && 'command' in offer ? JSON.stringify(offer.command) : '';
-  const reviewing = previewKey !== '' && previewing === previewKey;
+  const previewKey = offer && 'command' in offer ? JSON.stringify([deliveryMode, offer.command, finding.targetId, offer.draft]) : '';
+  const reviewing = previewKey !== '' && preview?.key === previewKey;
   const checkable = open && (locked || manual || finding.state === 'blocked' || finding.state === 'uncertain') &&
     finding.label !== 'copy';
 
@@ -133,8 +134,51 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
   const decide = (action, details) => run('decide', view, finding,
     async () => checked('decide', await client.decide(decision(view, finding, action, details))));
 
-  const approve = () => offer && 'command' in offer && run('approve', view, finding,
-    async () => checked('approve', await client.approve(offer.command)), next => {
+  // The native bridge verifies the audience on demand. A response for an old
+  // selection or draft cannot enable approval on the current one.
+  const review = async () => {
+    if (running.current || !offer || !('command' in offer)) return;
+    if (!bridge) return setPreview({ key: previewKey });
+    running.current = true;
+    setPending('review');
+    setPreview(null);
+    setNotice(null);
+    try {
+      const reply = await bridge('get', { preview: offer.command, expectedDelivery: deliveryMode });
+      if (!deliveryResult(reply)) throw new Error('Invalid review');
+      if (!reply.ok) {
+        if (reply.error.code === 'DENIED') {
+          onSelect(null);
+          onChange(null);
+          setNotice({ id: null, text: failureText('review', reply.error) });
+        } else {
+          setOutdated(true);
+          setNotice({ id: finding.id, text: failureText('review', reply.error) });
+        }
+        return;
+      }
+      const audience = reply.data;
+      if (audience.requestKey !== finding.targetId || audience.message !== offer.draft ||
+          (!audience.manual && (manual || (deliveryMode === 'open-only' && audience.status !== 'open')))) {
+        throw new Error('Review mismatch');
+      }
+      setPreview({ key: previewKey, audience });
+    } catch {
+      setNotice({ id: finding.id, text: 'Could not verify this reply. Nothing was sent. Review again.' });
+    } finally {
+      running.current = false;
+      setPending('');
+    }
+  };
+
+  const approve = () => reviewing && offer && 'command' in offer && run('approve', view, finding,
+    async () => {
+      if (!bridge) return checked('approve', await client.approve(offer.command));
+      const audience = preview?.audience;
+      if (!audience) return { ok: false, error: { code: 'BLOCKED' } };
+      return checked('approve', await bridge('approve', { command: offer.command, expectedDelivery: deliveryMode,
+        ...(audience.manual ? { manualOnly: true } : { previewId: audience.previewId }) }));
+    }, next => {
       const after = next.findings.find(item => item.id === finding.id);
       return after && approvedByHand(next, after) ? 'Approval recorded. Nothing was posted.' : '';
     });
@@ -170,11 +214,12 @@ export function Actions({ client, view, onChange, selectedId, onSelect, navigate
       <DeliveryState view={view} finding={finding} manual={manual && !locked} />
       {!open && <Text testId="actions-none">{recall.phase === 'closed' ? 'This recall is closed.' : findingReason(finding)}</Text>}
       {offer && 'hold' in offer && <Text testId="actions-hold">{offer.hold}</Text>}
-      {previewKey && !locked && !(manual && approvedByHand(view, finding)) && (reviewing && offer && 'command' in offer
-        ? <ApprovalPreview finding={finding} view={view} draft={offer.draft} manual={manual} openOnly={deliveryMode === 'open-only'}
-          busy={busy} sending={pending === 'approve'} onApprove={approve} onCancel={() => setPreviewing('')} />
-        : <Inline><Button testId="actions-review" appearance="primary" isDisabled={busy} onClick={() => setPreviewing(previewKey)}>
-          {manual ? 'Review and approve text' : 'Review reply'}
+      {previewKey && !locked && !approvedByHand(view, finding) && (reviewing && offer && 'command' in offer
+        ? <ApprovalPreview finding={finding} view={view} draft={offer.draft} audience={preview?.audience}
+          manual={manual || !!preview?.audience?.manual} openOnly={deliveryMode === 'open-only'}
+          busy={busy} sending={pending === 'approve'} onApprove={approve} onCancel={() => setPreview(null)} />
+        : <Inline><Button testId="actions-review" appearance="primary" isDisabled={busy} onClick={review}>
+          {pending === 'review' ? 'Checking recipients…' : manual ? 'Review and approve text' : 'Review reply'}
         </Button></Inline>)}
       {checkable && (view.nextCursor
         ? <Text>Finish the scan in History to check for a public reply.</Text>

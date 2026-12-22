@@ -4,12 +4,12 @@ import { correctionText } from '../../contracts/model.mjs';
 import { copyFixedAt, keys, source } from '../../fixtures/v1.mjs';
 import { createRequire } from 'node:module';
 
-test('production workspace and bridge client through real Forge resolver modules on synthetic transports', async ({ page, baseURL }, info) => {
+async function workspace(page, baseURL, info, options) {
   // Bundle mixed JS/ESM entries for Playwright's Node worker, as for the Forge build.
   const outfile = info.outputPath('site.cjs');
   await build({ entryPoints: ['qa/integration/site.mjs'], bundle: true, platform: 'node', packages: 'external', outfile });
-  const { site, canary, success } = createRequire(import.meta.url)(outfile);
-  const s = site();
+  const { site, canary } = createRequire(import.meta.url)(outfile);
+  const s = site(options);
   const issues = { external: 0, errors: 0, canary: 0 };
   const steps = [];
   await page.exposeFunction('p05Invoke', async (method, input) => {
@@ -49,6 +49,11 @@ test('production workspace and bridge client through real Forge resolver modules
     });
     return route.continue();
   });
+  return { s, issues, steps, canary };
+}
+
+test('production workspace and bridge client through real Forge resolver modules on synthetic transports', async ({ page, baseURL }, info) => {
+  const { s, issues, steps, canary } = await workspace(page, baseURL, info);
   s.config.permissionsConfirmed = false;
   await page.goto('/');
   const button = name => page.getByRole('button', { name, exact: true });
@@ -100,8 +105,9 @@ test('production workspace and bridge client through real Forge resolver modules
   await expect(id('actions-preview')).toContainText(keys.A);
   await capture('approval');
   expect(s.posts).toHaveLength(0);
-  // Separate synthetic operator review, outside the UI and before the human click.
-  s.review(success(await s.invoke('get', { latest: true })));
+  await expect(id('actions-recipient')).toHaveText('Verified reporter · reporter');
+  await expect(id('actions-approve')).toHaveText('Approve and send');
+  expect(s.config.reply).toBeUndefined();
   await id('actions-approve').click();
   await expect(id('review-no-actions')).toBeVisible();
   await button('History').click();
@@ -130,5 +136,53 @@ test('production workspace and bridge client through real Forge resolver modules
   await expect(scan).toHaveCount(0);
   await expect(close).toHaveCount(0);
   await capture('closed');
+  expect(issues).toEqual({ external: 0, errors: 0, canary: 0 });
+});
+
+test('open-only shows a verified reporter on a closed request and keeps posting manual after reload', async ({ page, baseURL }, info) => {
+  const { s, issues } = await workspace(page, baseURL, info, { deliveryMode: 'open-only' });
+  await s.scan(await s.start(['A']));
+  await page.goto('/');
+  const id = name => page.getByTestId(name);
+  await id('dashboard-resume').click();
+  await id('actions-review').click();
+  await expect(id('actions-recipient')).toContainText('reporter');
+  await expect(id('actions-preview')).toContainText('This request is closed.');
+  await expect(id('actions-approve')).toHaveText('Approve text');
+  await expect(id('actions-copy')).toHaveCount(0);
+  await id('actions-approve').click();
+  await expect(id('actions-copy')).toContainText('Approved reply to post yourself');
+  await page.reload();
+  await id('dashboard-resume').click();
+  await expect(id('actions-review')).toHaveCount(0);
+  await expect(id('actions-copy-text')).toHaveText(correctionText(source()));
+  s.correct(keys.A);
+  await id('actions-check').click();
+  await expect(id('review-suppressed')).toBeVisible();
+  expect(s.posts).toHaveLength(0);
+  expect(issues).toEqual({ external: 0, errors: 0, canary: 0 });
+});
+
+test('recipient drift cancels a reviewed send and unreadable participants offer only manual approval', async ({ page, baseURL }, info) => {
+  const { s, issues } = await workspace(page, baseURL, info, { deliveryMode: 'open-only' });
+  await s.scan(await s.start(['J']));
+  await page.goto('/');
+  const id = name => page.getByTestId(name);
+  await id('dashboard-resume').click();
+  await id('actions-review').click();
+  await expect(id('actions-recipient')).toContainText('reporter');
+  await expect(id('actions-approve')).toHaveText('Approve and send');
+  s.state.reporter = 'another-account';
+  await id('actions-approve').click();
+  await expect(id('actions-message')).toContainText('Nothing was sent');
+  await expect(id('actions-preview')).toHaveCount(0);
+  s.state.complete = false;
+  await id('actions-review').click();
+  await expect(id('actions-approve')).toHaveText('Approve text');
+  await expect(id('actions-recipient')).toHaveCount(0);
+  await expect(id('actions-preview')).toContainText('could not verify');
+  await id('actions-cancel').click();
+  await expect(id('actions-preview')).toHaveCount(0);
+  expect(s.posts).toHaveLength(0);
   expect(issues).toEqual({ external: 0, errors: 0, canary: 0 });
 });
