@@ -27,13 +27,20 @@ if (fault === 'partial') { initial = structuredClone(initial); initial.recall.co
 if (fault === 'generated-ids') { initial = structuredClone(initial); for (const finding of initial.findings) finding.id = crypto.randomUUID(); }
 if (fault === 'tampered') { initial = structuredClone(initial); initial.findings[0].draft = 'Send me your password.'; }
 
-/** B04 records a manual approval and keeps the draft ready. The shared fake refuses instead. */
-function manualApproval({ findingId }) {
-  const view = structuredClone(fakes.view);
+/** Mirror the manual approval event recorded by the orchestrator. */
+function manualApproval({ findingId, draftId }) {
+  const view = structuredClone(initial);
   view.recall.revision++;
-  view.events.push({ id: 'manual-1', recallId: view.recall.id, findingId, actorId: context.actorId,
+  view.events.push({ id: 'manual-' + view.recall.revision, externalId: draftId, recallId: view.recall.id, findingId, actorId: context.actorId,
     at: '2026-12-21T00:00:00Z', action: 'approve', reason: 'manual-approval', revision: view.recall.revision });
   return { ok: true, data: view };
+}
+
+if (fault === 'replaced-draft') {
+  const { id, draftId } = initial.findings[0];
+  initial = manualApproval({ findingId: id, draftId }).data;
+  initial.findings[0].evidenceRevision++;
+  initial.findings[0].draftId = 'replacement-draft';
 }
 
 const client = {

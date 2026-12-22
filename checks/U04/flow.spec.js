@@ -185,9 +185,11 @@ test('an unusable server reply is treated as uncertain, never as posted', async 
 test('manual only: exposes the text and a check, never posts and never says posted', async ({ page }) => {
   await open(page, 'manual');
   await expect(by(page, 'actions-copy-text')).toHaveText(message);
-  await expect(by(page, 'actions-copy')).toContainText('Copying does not mark it as posted');
+  await expect(by(page, 'actions-copy')).toContainText('Draft reply');
+  await expect(by(page, 'actions-copy')).not.toContainText('Post it as a public reply');
   await by(page, 'actions-review').click();
   await expect(by(page, ids.preview)).toContainText('The app will not post it');
+  await expect(by(page, ids.preview)).toContainText('who can see this reply');
   await by(page, ids.approve).click();
   await expect(by(page, 'actions-message')).toContainText('Nothing was sent');
   await by(page, 'actions-check').click();
@@ -207,6 +209,21 @@ test('manual approval recorded by the server keeps the text and is not offered t
   await expect(by(page, 'actions-copy')).toContainText('Approved reply to post yourself');
   await expect(by(page, 'actions-review')).toHaveCount(0);
   await expect(by(page, 'actions-check')).toBeVisible();
+  expect(await page.evaluate(() => window.__u04.calls()['Writer.publicReply'])).toBe(0);
+});
+
+test('a previous manual approval cannot authorize a regenerated draft with identical text', async ({ page }) => {
+  await page.goto('/checks/U04/harness.html?delivery=manual&fault=replaced-draft');
+  await choose(page, 'A');
+  const copy = by(page, 'actions-copy');
+  await expect(by(page, 'actions-copy-text')).toHaveText(message);
+  await expect(copy).toContainText('Draft reply');
+  await expect(copy).not.toContainText('Post it as a public reply');
+  await send(page);
+  expect(await page.evaluate(() => window.__u04.commands.map(c => c.draftId))).toEqual(['replacement-draft']);
+  await expect(copy).toContainText('Approved reply to post yourself');
+  await expect(copy).toContainText('Post it as a public reply');
+  await expect(by(page, 'actions-review')).toHaveCount(0);
   expect(await page.evaluate(() => window.__u04.calls()['Writer.publicReply'])).toBe(0);
 });
 

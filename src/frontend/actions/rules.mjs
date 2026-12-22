@@ -57,11 +57,12 @@ export function approval(view, finding) {
   return validateCommand('approve', command, view).ok ? { command, draft: finding.draft } : null;
 }
 
-/** Approval already recorded for manual posting, with nothing newer on this finding.
+/** A rescan can replace the draft without changing its text or adding a finding event.
  * @param {View} view @param {Finding} finding */
 export function approvedByHand(view, finding) {
   const last = view.events.filter(event => event.findingId === finding.id).pop();
-  return finding.state === 'ready' && last?.action === 'approve';
+  return finding.state === 'ready' && Boolean(finding.draftId) &&
+    last?.action === 'approve' && last.reason === 'manual-approval' && last.externalId === finding.draftId;
 }
 
 /** @type {Readonly<Record<string, string>>} */

@@ -45,7 +45,7 @@ export function ApprovalPreview({ finding, view, draft, manual, openOnly, busy, 
         <Heading as="h6" size="xsmall">Exact message</Heading>
         <Text testId="actions-draft">{draft}</Text>
       </Stack>
-      <Text>{manual ? `The app will not post it. You reply on ${finding.targetId} yourself.` :
+      <Text>{manual ? `The app will not post it. Before approving, check who can see this reply on ${finding.targetId} in Jira.` :
         `One public reply on ${finding.targetId}. Everyone who can see the request can read it.${
           openOnly ? ' It is sent only if the request is open.' : ''}`}</Text>
       <Inline space="space.100" shouldWrap>
@@ -76,9 +76,13 @@ export function DeliveryState({ view, finding, manual }) {
       <CopyText title="Reply to post yourself" text={text}
         hint={`First check that ${finding.targetId} has no correction yet. After you reply, check for it here.`} />
     </Stack>;
-    case 'ready': return manual ? <CopyText text={text}
-      title={approvedByHand(view, finding) ? 'Approved reply to post yourself' : 'Reply to post yourself'}
-      hint={`Post it as a public reply on ${finding.targetId}, then check for it here. Copying does not mark it as posted.`} /> : null;
+    case 'ready':
+      if (!manual) return null;
+      if (!approvedByHand(view, finding)) {
+        return <CopyText title="Draft reply" text={text} hint="Review and approve this draft before replying in Jira." />;
+      }
+      return <CopyText title="Approved reply to post yourself" text={text}
+        hint={`Check the recipients and confirm there is no correction yet on ${finding.targetId}. Post it as a public reply in Jira, then check for it here.`} />;
     default: return null;
   }
 }
