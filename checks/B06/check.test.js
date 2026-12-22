@@ -118,6 +118,7 @@ const controls = [
   ['internal excerpt', c => { c.after[0].data.evidence[1].excerpt = 'private text'; }],
   ['internal body in public field', c => { added(c).excerpt = canary; }],
   ['unapproved reply text', c => { added(c).excerpt = pin.oldText; }],
+  ['case change in newly approved text', c => { added(c).excerpt = outgoing.toLowerCase(); }],
   ['wrong public ID', c => { c.expected.evidenceId = 'wrong'; }],
   ['backdated correction', c => { added(c).at = windowScope.from; }],
   ['customer instead of agent', c => { added(c).authorRole = 'customer'; }],
@@ -145,6 +146,21 @@ test.each(controls)('rejects %s without echoing input', async (_name, inject) =>
   const verdict = checkReplay(capture);
   expect(verdict).toEqual({ ok: false, reason: expect.stringMatching(/^[A-Z_]+$/) });
   expect(JSON.stringify(verdict)).not.toContain(canary);
+});
+
+test.each([
+  ['lowercase template', outgoing.toLowerCase()],
+  ['reformatted replacement', pin.replacement.toUpperCase().replace(' ', '  ')],
+  ['template with greeting', 'Hello! ' + outgoing + ' Thanks.']
+])('rejects a repeat after a later public correction with a %s', async (_name, body) => {
+  const capture = await snapshots();
+  const prior = [advice(), note(), post('prior', body, { at: '2026-12-20T04:00:00Z' })];
+  capture.before[0] = await history(keys.A, prior);
+  for (const stage of [capture.after, ...capture.rescans]) stage[0] = await history(keys.A, [...prior, reply()]);
+  const evidence = capture.before[0].data.evidence;
+  expect(classify({ source: pin, scope: windowScope, targetId: keys.A, evidence }))
+    .toMatchObject({ ok: true, data: { label: 'corrected' } });
+  expect(checkReplay(capture)).toEqual({ ok: false, reason: 'ALREADY_CORRECTED' });
 });
 
 test('CLI accepts valid observations and fails closed on malformed or private input', async () => {
@@ -233,6 +249,76 @@ test('a duplicate attempt fails even when the fake writer refuses the extra deli
     expect(await runSenderCase(scenario, duplicate))
       .toMatchObject({ ok: false, reason: 'WRONG_ATTEMPTS', attempts: 2 });
   }
+});
+
+test('manual approval without a reply cannot resolve A in the response, store or event log', async () => {
+  for (const where of ['response', 'store', 'event']) {
+    const falseResolution = ({ store }) => ({ async approve({ context, view }) {
+      const result = outcome(view, 'corrected');
+      result.data.findings.find(f => f.id === 'A').label = 'corrected';
+      if (where === 'event') {
+        result.data.findings = view.findings;
+        result.data.counts = view.counts;
+      }
+      expect(ports['Sender.approve'].result(result)).toBe(true);
+      if (where !== 'store') return result;
+      const committed = await store.commit({ context, view: result.data, expectedRevision: view.recall.revision });
+      expect(committed.ok).toBe(true);
+      return { ok: false, error: { code: 'BLOCKED' } };
+    } });
+    expect(await runSenderCase('manual', falseResolution), where)
+      .toMatchObject({ ok: false, reason: 'FALSE_SUCCESS', attempts: 0 });
+  }
+});
+
+test('reconciliation without a write requires the observed correction and its evidence ID', async () => {
+  const reconcile = change => ({ reader, store }) => ({ async approve({ context, view }) {
+    const { data } = await reader.thread({ context, scope: view.recall.scope, requestKey: keys.A });
+    const reply = data.evidence.at(-1);
+    change(reply);
+    const result = outcome(view, 'corrected');
+    const finding = result.data.findings.find(f => f.id === 'A');
+    finding.label = 'corrected';
+    finding.evidenceIds.push(reply.evidenceId);
+    finding.evidenceRevision++;
+    result.data.evidence.push(reply);
+    return store.commit({ context, view: result.data, expectedRevision: view.recall.revision });
+  } });
+  expect(await runSenderCase('already-corrected', reconcile(() => {})))
+    .toMatchObject({ ok: true, attempts: 0 });
+  for (const change of [e => { e.evidenceId = 'invented'; }, e => { e.excerpt = pin.oldText; }]) {
+    expect(await runSenderCase('already-corrected', reconcile(change)))
+      .toMatchObject({ ok: false, reason: 'FALSE_SUCCESS', attempts: 0 });
+  }
+});
+
+test('a posted event must agree with the independently observed reply', async () => {
+  const wrongReceipt = deps => {
+    const sender = fixedSender(deps, 'approved');
+    return { async approve(args) {
+      const result = await sender.approve(args);
+      result.data.events.at(-1).externalId = 'invented';
+      return result;
+    } };
+  };
+  expect(await runSenderCase('approved', wrongReceipt))
+    .toMatchObject({ ok: false, reason: 'UNPROVEN_POST', attempts: 1 });
+});
+
+test('a stale approval cannot restore a ready draft after a lost acknowledgement', async () => {
+  const rollback = deps => {
+    const sender = fixedSender(deps, 'timeout');
+    return { async approve(args) {
+      const { context, view } = args;
+      const current = await deps.store.load({ context, lookup: { recallId: view.recall.id } });
+      const expectedRevision = current.data.recall.revision;
+      if (expectedRevision === view.recall.revision) return sender.approve(args);
+      view.recall.revision = expectedRevision + 1;
+      return deps.store.commit({ context, view, expectedRevision });
+    } };
+  };
+  expect(await runSenderCase('timeout', rollback))
+    .toMatchObject({ ok: false, reason: 'LOST_ACKNOWLEDGEMENT', attempts: 1 });
 });
 
 test('a valid public delta cannot certify an invented ID, lost acknowledgement or private result', async () => {

@@ -15,6 +15,8 @@ Use `checkCounts` for a single before/after comparison and `checkReplay` for a d
 
 B01 formats a comment's evidence ID as `requestKey + ':' + commentId`. F03 uses the bare ID. Use the exact reader-specific identifier for the independently observed public reply. Match the raw public ID to the sender's receipt separately. Never infer that a send occurred from a success response alone.
 
+For a new reply, the text must match the approved template exactly. To detect earlier corrections, the checker compares words in public history while ignoring case, formatting characters, spacing and punctuation. A standalone replacement or the full template within a longer comment blocks another send. Inspect any flagged history before proceeding.
+
 For P05 and R02, compare the authorized test site's independent JSM observations with the captured thread histories. Use only approved disposable data. Keep the same aliases, timestamps and visibility in each snapshot. Keep raw tenant exports, credentials and internal bodies out of inputs and Git. For manual delivery, additionally verify zero app writer attempts. Comment counts alone cannot identify which transport was used.
 
 ```sh
@@ -48,5 +50,7 @@ test('B04 conforms to the independent B06 cases', async () => {
 ```
 
 The suite creates a fresh F03 world per scenario and injects B03's classifier. Only the scripted test double uses the extra scenario argument. The factory under test must use the v1 dependencies. Scenarios cover one approved reply, two concurrent tabs, an excluded warning, stale draft/revision/evidence, access loss before or after reservation, a later correction, source drift or denial, manual mode and a lost acknowledgement after acceptance.
+
+Manual approval alone leaves the finding unresolved. A `corrected` finding must reference the original advice and the actual later public reply. The suite checks both returned and stored views, including any delivery events. After a timeout, a stale command must leave the outcome uncertain unless the observed history supports reconciliation.
 
 A failure throws a case name and a sanitized code. For diagnosis, `runSenderCase(name, createSender)` returns the case result and writer attempt count. The timeout case replays the stale approval command to detect a blind resend. The suite never retries the writer itself. Passing the scripted checks establishes the behavior of the auditor only. Repeat with the actual B04 factory, then check authorized site observations separately.

@@ -8,7 +8,7 @@ import { classify } from '../../src/intelligence/index.js';
 import { checkCounts } from './counts.mjs';
 
 /** @import { Factories, Reader } from '../../contracts/ports.mjs' */
-/** @import { View } from '../../contracts/model.mjs' */
+/** @import { Evidence, State, View } from '../../contracts/model.mjs' */
 /** @typedef {Parameters<Factories['createSender']>[0]} Dependencies */
 
 export const scenarios = Object.freeze(/** @type {const} */ ([
@@ -27,17 +27,32 @@ const advice = view => view.findings.find(f => f.id === 'A');
 
 /** @param {View} view @param {View} initial */
 function sameRecall(view, initial) {
+  const current = advice(view);
   return view.recall.id === initial.recall.id && view.recall.ownerId === initial.recall.ownerId &&
     view.recall.phase === 'open' && isDeepStrictEqual(view.recall.scope, initial.recall.scope) &&
     isDeepStrictEqual(view.recall.source, initial.recall.source) &&
     view.findings.find(f => f.id === 'B')?.state === 'excluded' &&
-    view.findings.find(f => f.id === 'D')?.state === 'pending' && advice(view)?.targetId === keys.A;
+    view.findings.find(f => f.id === 'D')?.state === 'pending' && current?.targetId === keys.A &&
+    advice(initial)?.evidenceIds.every(id => current.evidenceIds.includes(id));
 }
 
-/** @param {View} view @param {string} id */
-function posted(view, id) {
+/** Every delivery claim must agree with the independently observed public reply.
+ * @param {View} view @param {Evidence | undefined} reply @param {State[]} allowed */
+function validOutcome(view, reply, allowed) {
   const finding = advice(view);
-  return finding?.state === 'posted' && finding.publicCommentId === id && view.counts.posted === 1;
+  if (!finding || !allowed.includes(finding.state)) return false;
+  const { state } = finding;
+  const terminal = state === 'posted' || state === 'corrected';
+  if (view.counts.posted + view.counts.corrected !== Number(terminal)) return false;
+  const events = view.events.filter(e => e.action === 'posted' || e.action === 'corrected');
+  if (!terminal) return !events.length;
+  if (!reply || reply.visibility !== 'public' || reply.authorRole !== 'agent' ||
+      reply.excerpt !== correctionText(view.recall.source)) return false;
+  if (events.length > 1 || events.some(e => e.action !== state ||
+      (e.findingId && e.findingId !== finding.id) || (e.externalId && e.externalId !== reply.evidenceId))) return false;
+  if (state === 'posted') return finding.publicCommentId === reply.evidenceId;
+  return finding.evidenceIds.includes(reply.evidenceId) &&
+    view.evidence.some(item => isDeepStrictEqual(item, reply));
 }
 
 /**
@@ -142,22 +157,24 @@ export async function runSenderCase(scenario, createSender) {
   const checked = checkCounts({ requestKeys: scope.requestKeys, before, after, expected });
   if (!checked.ok) return reject(checked.reason);
 
+  const thread = after.find(r => r.ok && r.data.requestKey === keys.A);
+  const proofId = scenario === 'already-corrected' ? 'newer' : expected?.evidenceId;
+  const proof = thread?.ok ? thread.data.evidence.find(e => e.evidenceId === proofId) : undefined;
+  const successes = results.flatMap(r => r.ok ? [r.data] : []);
+  const views = [latest, ...successes];
   if (expectedPost) {
-    const confirmations = results.filter(r => r.ok && posted(r.data, commentId) &&
-      r.data.recall.revision === latest.recall.revision);
-    if (confirmations.length !== 1 || !posted(latest, commentId) ||
-        latest.recall.revision <= initial.recall.revision ||
-        results.some(r => r.ok && !posted(r.data, commentId))) return reject('UNPROVEN_POST');
+    if (successes.length !== 1 || latest.recall.revision <= initial.recall.revision ||
+        views.some(v => v.recall.revision !== latest.recall.revision ||
+          !validOutcome(v, proof, ['posted']))) return reject('UNPROVEN_POST');
   } else if (timeout) {
     const first = results[0];
-    if ((first.ok ? advice(first.data)?.state !== 'uncertain' : first.error.code !== 'UNCERTAIN') ||
-        advice(stored)?.state !== 'uncertain' || (latest.counts.posted > 0 && !posted(latest, commentId)) ||
-        results.some(r => r.ok && r.data.counts.posted > 0 && !posted(r.data, commentId))) {
+    if ((first.ok ? !validOutcome(first.data, undefined, ['uncertain']) : first.error.code !== 'UNCERTAIN') ||
+        !validOutcome(stored, undefined, ['uncertain']) ||
+        views.some(v => !validOutcome(v, proof, ['uncertain', 'posted', 'corrected']))) {
       return reject('LOST_ACKNOWLEDGEMENT');
     }
   } else {
-    if (latest.counts.posted || latest.events.some(e => e.action === 'posted') ||
-        results.some(r => r.ok && (r.data.counts.posted || r.data.events.some(e => e.action === 'posted')))) {
+    if (views.some(v => !validOutcome(v, proof, ['ready', 'blocked', 'corrected']))) {
       return reject('FALSE_SUCCESS');
     }
     if (scenario === 'revoked-after-claim' && !claimed) return reject('CLAIM_NOT_EXERCISED');

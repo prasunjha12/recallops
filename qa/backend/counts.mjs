@@ -21,6 +21,23 @@ function counts(data) {
   return { total: data.evidence.length, public: data.evidence.filter(e => e.visibility === 'public').length };
 }
 
+/** Normalize prior public history only. A newly delivered reply must match the approval exactly.
+ * @param {string} value */
+const words = value => value.normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase()
+  .match(/[\p{L}\p{M}\p{N}]+/gu)?.join(' ') ?? '';
+
+/** @param {Thread} prior @param {string} approved @param {string} replacement */
+function alreadyCorrected(prior, approved, replacement) {
+  const template = ' ' + words(approved) + ' ';
+  const guidance = words(replacement);
+  return prior.evidence.some(item => {
+    if (item.visibility !== 'public' || !item.excerpt) return false;
+    const body = words(item.excerpt);
+    return (guidance ? body === guidance : item.excerpt === replacement) ||
+      (' ' + body + ' ').includes(template);
+  });
+}
+
 /** @param {import('../../contracts/ports.mjs').Reply<'Reader.thread'>[]} replies */
 function index(replies) {
   /** @type {Map<string, Thread>} */
@@ -79,8 +96,7 @@ export function checkCounts(input) {
       if (!match || match.visibility !== 'public' || match.authorRole !== 'agent' ||
           match.excerpt !== approved) return reject('UNPROVEN_REPLY');
       if (prior.evidence.some(e => Date.parse(e.at) >= Date.parse(match.at))) return reject('STALE_REPLY');
-      if (prior.evidence.some(e => e.visibility === 'public' &&
-          (e.excerpt === approved || e.excerpt === expected.replacement))) return reject('ALREADY_CORRECTED');
+      if (alreadyCorrected(prior, approved, expected.replacement)) return reject('ALREADY_CORRECTED');
     }
     rows.push(row);
   }
