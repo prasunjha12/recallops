@@ -1,0 +1,14 @@
+interface:
+  display_name: Skydive
+  short_description: Guide seven recallOps clips in Chrome, one at a time
+  default_prompt: Use $recallops-demo-recording to prepare Take 1 in Google Chrome,
+    report the checks and stop.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

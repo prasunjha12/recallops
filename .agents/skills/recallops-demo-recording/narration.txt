@@ -1,0 +1,7 @@
+The article now says to keep automatic sync enabled. But a customer whose request is already closed still has the old instructions.
+In recallOps, we compare the withdrawn guidance with the new version. For release four point two, we’ll check two support requests and a copied runbook.
+The scan is complete. We still can’t close the recall until we resolve the findings.
+The first customer received the old advice. The second was warned against it, so that request is excluded. The copied page needs review.
+Approving the correction doesn’t send it. I post the reply in Jira, then check for it in recallOps. The app recognizes the correction and suppresses repeat outreach.
+Verification fails while the runbook still contains the old instructions. I update the sentence, publish the page, and verify it again.
+With coverage complete and every finding resolved, we can close the recall. The activity history stays available as a read-only record.
