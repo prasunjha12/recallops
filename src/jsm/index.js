@@ -104,7 +104,8 @@ function readThread(get, authorMode) {
 }
 
 /**
- * Roles are agent only when independently verified. Everything else stays unknown (review only).
+ * Roles are agent only when independently verified. That proof comes first, because an agent can
+ * also be the reporter of a request. Without it the reporter is a customer and others stay unknown.
  * @param {(context:Context, path:string, query?:Record<string,string>) => Promise<import('../../contracts/ports.mjs').Response>} get
  * @param {Context} context @param {string} projectKey @param {RawComment[]} comments
  * @param {string | null} reporter @param {Modes['authorMode']} authorMode
@@ -115,7 +116,7 @@ async function resolveRoles(get, context, projectKey, comments, reporter, author
   const roles = new Map();
   const authors = [...new Set(comments.map(c => c.authorId).filter(id => id !== null))];
   for (const id of authors) {
-    if (id === reporter) { roles.set(id, 'customer'); continue; }
+    if (id === reporter) roles.set(id, 'customer');
     if (authorMode === 'self') {
       if (id === context.actorId) roles.set(id, 'agent');
       continue;
@@ -125,7 +126,7 @@ async function resolveRoles(get, context, projectKey, comments, reporter, author
         { permissions: 'SERVICEDESK_AGENT', projectKey, accountId: id, maxResults: '1' });
       if (check.status >= 200 && check.status < 300 && listsAccount(check.body, id)) roles.set(id, 'agent');
     } catch {
-      // Unverifiable: leave the role unknown so the finding stays under review.
+      // Unverifiable: never an agent, so the finding stays under review.
     }
   }
   return roles;
@@ -140,8 +141,17 @@ function writeReply(jsm, deliveryMode) {
   const schema = ports['Writer.publicReply'];
   return async args => {
     if (!schema.input(args)) return fail('INVALID');
-    if (deliveryMode !== 'approved') return fail('BLOCKED'); // Manual and open-only modes make zero app posts.
+    if (deliveryMode !== 'approved' && deliveryMode !== 'open-only') return fail('BLOCKED'); // Manual makes zero app posts.
     const { context, requestKey, replacement } = args;
+    if (deliveryMode === 'open-only') {
+      // Checked here as well as in the Sender. Nothing has been sent, so every doubt is a definite refusal.
+      try {
+        const request = await jsm({ context, method: 'GET', path: paths.request(requestKey) });
+        if (readError(request.status) || statusOf(request.body) !== 'open') return fail('BLOCKED');
+      } catch {
+        return fail('BLOCKED');
+      }
+    }
     /** @type {import('../../contracts/ports.mjs').Response} */
     let response;
     try {
