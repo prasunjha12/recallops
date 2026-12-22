@@ -7,6 +7,34 @@ const root = new URL('../../', import.meta.url);
 const sources = new URL('./', import.meta.url);
 const versions = { api: '8.6.1', kvs: '2.1.5' };
 
+const wikiApp = `app:
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false`;
+const baseScopes = ['read:servicedesk-request', 'read:jira-work'];
+const permissionBlock = scopes => '\npermissions:\n  scopes:\n' + scopes.map(scope => '    - ' + scope).join('\n');
+const reviewedPermissions = permissionBlock([
+  ...baseScopes, 'read:jira-user', 'read:page:confluence', 'storage:app', 'write:servicedesk-request'
+]);
+
+// Strip only the reviewed P05 profile. Never inherit product access or scopes
+// from the application. Changed permissions still require a fresh review.
+export function reviewedShell(source) {
+  let manifest = source.replaceAll('\r\n', '\n').trimEnd();
+  if (manifest.endsWith(reviewedPermissions) && manifest.includes('\n' + wikiApp + '\n')) {
+    manifest = manifest.slice(0, -reviewedPermissions.length).replace('\n' + wikiApp + '\n', '\napp:\n');
+  }
+  if (/^\s*(?:permissions|compatibility|licensing)\s*:/m.test(manifest) ||
+      !manifest.includes('handler: index.handler') ||
+      !manifest.includes('path: src/frontend/index.jsx') ||
+      !manifest.includes('render: native') || !manifest.includes('name: nodejs26.x')) {
+    throw new Error('P01 overlay expects the accepted shell manifest. Review manifest changes before preparing a probe.');
+  }
+  return manifest;
+}
+
 export async function prepare(args = []) {
   const valid = ['--wiki', '--storage', '--delivery'];
   if (args.some(flag => !valid.includes(flag)) || new Set(args).size !== args.length) {
@@ -15,21 +43,13 @@ export async function prepare(args = []) {
   const wiki = args.includes('--wiki');
   const delivery = args.includes('--delivery');
   const storage = args.includes('--storage') || delivery;
-  let manifest = await readFile(new URL('manifest.yml', root), 'utf8');
-  if (/^permissions:|^  compatibility:|^  licensing:/m.test(manifest) ||
-      !manifest.includes('handler: index.handler') ||
-      !manifest.includes('path: src/frontend/index.jsx') ||
-      !manifest.includes('render: native') || !manifest.includes('name: nodejs26.x')) {
-    throw new Error('P01 overlay expects the accepted shell manifest. Review manifest changes before preparing a probe.');
-  }
-  if (wiki) {
-    manifest = manifest.replace(/^app:\s*$/m, 'app:\n  compatibility:\n    jira:\n      required: true\n    confluence:\n      required: false');
-  }
-  const scopes = ['read:servicedesk-request', 'read:jira-work'];
+  let manifest = reviewedShell(await readFile(new URL('manifest.yml', root), 'utf8'));
+  if (wiki) manifest = manifest.replace(/^app:$/m, wikiApp);
+  const scopes = [...baseScopes];
   if (wiki) scopes.push('read:page:confluence');
   if (storage) scopes.push('storage:app');
   if (delivery) scopes.push('write:servicedesk-request');
-  manifest = manifest.trimEnd() + '\npermissions:\n  scopes:\n' + scopes.map(scope => '    - ' + scope + '\n').join('');
+  manifest += permissionBlock(scopes) + '\n';
 
   const dir = await mkdtemp(join(tmpdir(), 'recallops-p01-development-'));
   try {
