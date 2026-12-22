@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Box, Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
-import { testIds } from '../../../contracts/ui.mjs';
 import {
   applyFilter, evidenceMeta, evidenceRole, filterCounts, filterNames, isActionable, isUrgent,
   labelNames, ordered, reasonText, selected, sourceMeta, stateNames, visibleExcerpt
@@ -11,6 +10,10 @@ import {
 /** @typedef {import('../../../contracts/model.mjs').Evidence} Evidence */
 /** @typedef {import('../../../contracts/model.mjs').View} View */
 /** @typedef {import('./present.mjs').Filter} Filter */
+
+// Local copies keep the preview selector out of the Forge bundle. The build check compares them with v1.
+const queueId = 'review-queue';
+const detailId = 'review-detail';
 
 const filters = /** @type {Filter[]} */ (['all', 'review', 'excluded', 'resolved']);
 
@@ -46,6 +49,8 @@ function EvidenceItem({ finding, item, index }) {
 /** @param {{props:Props, view:View, finding:Finding}} options */
 function Detail({ props, view, finding }) {
   const { source } = view.recall;
+  // Rendered as a component, because a connected actions screen keeps its own state.
+  const ActionSlot = props.slots.actions;
   const byId = new Map(view.evidence.map(item => [item.evidenceId, item]));
   return <Stack space="space.200">
     <Heading as="h3" size="small">{finding.id} · {finding.targetId}</Heading>
@@ -75,8 +80,8 @@ function Detail({ props, view, finding }) {
       {finding.evidenceIds.map((id, index) =>
         <EvidenceItem key={id} finding={finding} item={byId.get(id)} index={index} />)}
     </Stack>
-    {isActionable(finding) && props.slots.actions
-      ? <Box testId="review-action-slot">{props.slots.actions(props)}</Box>
+    {isActionable(finding) && ActionSlot
+      ? <Box testId="review-action-slot"><ActionSlot {...props} /></Box>
       : <Text testId="review-no-actions">{isActionable(finding) ? 'Actions are not connected yet.' : 'No action needed for this finding.'}</Text>}
   </Stack>;
 }
@@ -89,7 +94,7 @@ export function Review(props) {
   const { view, selectedId, onSelect, navigate } = props;
   const [filter, setFilter] = useState(/** @type {Filter} */ ('all'));
   if (!view) {
-    return <Box testId={testIds.queue}>
+    return <Box testId={queueId}>
       <Stack space="space.150">
         <SectionMessage appearance="information" title="No recall to review">
           <Text>Start a recall from a withdrawn instruction to see findings here.</Text>
@@ -102,7 +107,7 @@ export function Review(props) {
   const rows = ordered(applyFilter(view.findings, filter));
   const current = selected(view, selectedId);
   return <Stack space="space.300">
-    <Box testId={testIds.queue}>
+    <Box testId={queueId}>
       <Stack space="space.150">
         <Heading as="h3" size="small">Review queue</Heading>
         <Inline space="space.100" shouldWrap testId="review-filters">
@@ -124,7 +129,7 @@ export function Review(props) {
         </Box>)}
       </Stack>
     </Box>
-    <Box testId={testIds.detail}>
+    <Box testId={detailId}>
       {current
         ? <Detail props={props} view={view} finding={current} />
         : <Text>Select a finding to compare its evidence.</Text>}

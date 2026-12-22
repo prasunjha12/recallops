@@ -42,13 +42,19 @@ window.__u03 = {
   aliases
 };
 
+// Uses a hook, like the real actions screen.
+function ActionsStub() {
+  const [label] = useState('Actions slot (injected)');
+  return <div data-testid="harness-actions">{label}</div>;
+}
+
 function Harness() {
   const [current, setCurrent] = useState(view);
   const [selectedId, setSelectedId] = useState(/** @type {string | null} */ (null));
   const props = {
     client: fakes.client, view: current, onChange: setCurrent, selectedId, onSelect: setSelectedId,
     navigate: () => {}, ownerId: context.actorId, sourceMode: 'page', deliveryMode: 'approved',
-    slots: { actions: () => <div data-testid="harness-actions">Actions slot (injected)</div> }
+    slots: { actions: ActionsStub }
   };
   return <main>
     <p className="note">U03 harness · synthetic fixtures only · aliases {aliases.join(', ')}</p>
