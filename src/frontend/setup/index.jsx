@@ -2,25 +2,34 @@ import React, { useRef, useState } from 'react';
 import { Box, Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import { inputs, results } from '../../../contracts/client.mjs';
 import { isView } from '../../../contracts/model.mjs';
+import { discoveryResult, isSearch, matchesSearch } from '../../discovery/selection.js';
+import { CandidateReview, DiscoveryWarning, gaps } from './candidates.jsx';
 import { blank, needsVersion, pageFor, prepareStart, recent, scopeFor } from './selection.mjs';
 import { Comparison, Field, Targets } from './details.jsx';
 
-/** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement>} Props */
+/** @import { Candidates, Search } from '../../discovery/selection.js' */
+/** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement> &
+ * {discover?:(query:Search)=>Promise<unknown>}} Props */
 /** @typedef {import('../../../contracts/model.mjs').Source} Source */
-/** @typedef {'compare'|'start'|'restore'} Operation */
+/** @typedef {'compare'|'start'|'restore'|'discover'} Operation */
 
 // A type-only reference keeps the preview scenario ID out of the Forge bundle.
 /** @type {typeof import('../../../contracts/ui.mjs').testIds.start} */
 const startId = 'setup-start';
 
 /** @param {Props} props */
-export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, navigate }) {
+export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, navigate, discover }) {
   const [fields, setFields] = useState(() => ({ ...blank, ...recent() }));
   // Inputs keep their own text. Replacing the form's text needs fresh inputs.
   const [form, setForm] = useState(0);
   const [manualEntry, setManualEntry] = useState(false);
   const manual = sourceMode === 'manual' || manualEntry;
   const [pin, setPin] = useState(/** @type {Source | null} */ (null));
+  const [candidates, setCandidates] = useState(/** @type {Candidates | null} */ (null));
+  const [warning, setWarning] = useState('');
+  const edits = useRef(0);
+  const scope = scopeFor(fields, manual);
+  const explicit = Boolean(scope.requestKeys.length || scope.pageIds.length);
   const [pending, setPending] = useState('');
   const [message, setMessage] = useState('');
   const [receipt, setReceipt] = useState('');
@@ -31,6 +40,8 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
 
   /** @param {keyof typeof blank} name @param {string} value */
   function change(name, value) {
+    edits.current++;
+    setCandidates(null);
     // A stated product version belongs to one page and one withdrawn version of it.
     const selection = name === 'pageId' || name === 'oldVersion';
     if (selection) setPin(null);
@@ -46,6 +57,8 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
   }
 
   function switchSource() {
+    setCandidates(null);
+    setWarning('');
     setManualEntry(!manual);
     refill({ ...blank, projectKey: fields.projectKey, requestKeys: fields.requestKeys,
       from: fields.from, to: fields.to });
@@ -57,6 +70,8 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
   /** @param {Operation} operation @param {import('../../../contracts/client.mjs').Failure['error']} error */
   function failed(operation, { code, retryAfter }) {
     if (code === 'DENIED') {
+      setCandidates(null);
+      setWarning('');
       setPin(null);
       refill({ ...blank, ...recent() });
       setReceipt('');
@@ -76,7 +91,8 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
       BUSY: 'Another operation is in progress. Restore the latest recall.',
       UNCERTAIN: 'Restore the latest recall to check whether it was created.'
     };
-    setMessage(code + ' · ' + advice[code]);
+    setMessage(code + ' · ' + (operation === 'discover' && code !== 'RETRY' && code !== 'DENIED'
+      ? 'Discovery unavailable. Check your search or enter target IDs manually.' : advice[code]));
   }
 
   /** @param {Operation} operation */
@@ -91,6 +107,28 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
     setPending(operation);
     setMessage('');
     try {
+      if (operation === 'discover') {
+        if (!discover || explicit) return;
+        const sourcePageId = pageFor(fields).pageId;
+        if (!manual && !sourcePageId) {
+          setMessage('Enter the original page ID or link so it can be excluded from copies.');
+          return;
+        }
+        const query = { scope, ...(!manual && { sourcePageId }) };
+        if (!isSearch(query)) {
+          setMessage('Check the project key, page and space IDs, and dates. The end date must follow the start date.');
+          return;
+        }
+        const before = edits.current;
+        const result = await discover(query);
+        if (before !== edits.current) return;
+        if (!discoveryResult(result)) throw new Error();
+        if (!result.ok) return failed(operation, result.error);
+        if (!matchesSearch(query, result.data)) return failed(operation, { code: 'STALE' });
+        setCandidates(result.data);
+        return;
+      }
+
       if (operation === 'compare') {
         setPin(null);
         const page = pageFor(fields);
@@ -134,6 +172,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
       }
       // Replace the start action with the saved recall, including on an immediate response.
       setReceipt(operation === 'start' ? 'Recall started' : 'Latest recall restored');
+      if (operation === 'restore') setWarning('');
       refill({ ...blank, ...recent() });
       setPin(null);
     } catch {
@@ -146,13 +185,14 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
   }
 
   function newSetup() {
+    setWarning('');
     setReceipt('');
     setMessage('');
     setManualEntry(false);
     clientId.current = '';
   }
 
-  const disabled = Boolean(pending);
+  const disabled = Boolean(pending || candidates);
   const restore = <Button isDisabled={disabled} onClick={() => run('restore')}>
     {pending === 'restore' ? 'Restoring…' : 'Restore latest'}
   </Button>;
@@ -174,6 +214,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
       <Comparison source={source} />
       {source.mode === 'manual' && <Text>Reviewer-attested guidance</Text>}
       <Targets scope={scope} manual={source.mode === 'manual'} />
+      <DiscoveryWarning message={warning} />
       <Text>From {scope.from} to {scope.to} (exclusive)</Text>
       {notice}
       <Inline space="space.100" shouldWrap>
@@ -220,17 +261,38 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
     <Heading as="h3" size="small">Where to look</Heading>
     <Inline space="space.150" shouldWrap>
       {field('projectKey', 'Project key')}
-      {field('requestKeys', 'Request keys', 'Max 10, use commas')}
+      {!manual && field('spaceId', 'Space ID (optional)', 'Defaults to source space for discovery')}
     </Inline>
-    {!manual && <Inline space="space.150" shouldWrap>
-      {field('spaceId', 'Space ID (optional)')}
-      {field('pageIds', 'Copy page IDs (optional)', 'IDs or links, max 5')}
-    </Inline>}
     <Inline space="space.150" shouldWrap>
       {field('from', 'From (UTC)', '', 'date')}
       {field('to', 'To (UTC, exclusive)', '', 'date')}
     </Inline>
-    <Targets scope={scopeFor(fields, manual)} manual={manual} />
+    {discover && !candidates && <Stack space="space.100">
+      <Heading as="h3" size="small">Automatic discovery</Heading>
+      <Text>{explicit ? 'Only the IDs below will be scanned. Clear them to run a new search.' :
+        'Find up to 10 requests, including closed ones.' + (manual ? ' Jira only.' :
+          ' Find up to 5 possible copies in the specified space or the source page’s space.')}</Text>
+      <Inline>
+        <Button isDisabled={disabled || explicit} onClick={() => run('discover')}>
+          {pending === 'discover' ? 'Discovering…' : 'Discover candidates'}
+        </Button>
+      </Inline>
+      {lastAction === 'discover' && notice}
+    </Stack>}
+    <Inline space="space.150" shouldWrap>
+      {field('requestKeys', 'Request keys', 'Max 10, use commas')}
+      {!manual && field('pageIds', 'Copy page IDs (optional)', 'IDs or links, max 5')}
+    </Inline>
+    {candidates ? <CandidateReview result={candidates} cancel={() => setCandidates(null)} apply={selected => {
+      refill({ ...fields, requestKeys: selected.requestKeys.join(', '), pageIds: selected.pageIds.join(', '),
+        spaceId: selected.spaceId ?? '' });
+      setWarning(gaps(candidates));
+      setCandidates(null);
+      clientId.current = '';
+    }} /> : <>
+      {explicit && <DiscoveryWarning message={warning} />}
+      <Targets scope={scope} manual={manual} />
+    </>}
     {manual && <Box><Text>By starting, you confirm the withdrawn advice, replacement and affected version.</Text></Box>}
     {lastAction === 'start' && notice}
     <Inline space="space.150" shouldWrap>

@@ -10,7 +10,7 @@ import { jiraBatch, search, validTargets, wikiBatch } from './search.js';
 /** @typedef {{seen:Candidate[], tokens:string[], waitUntil:number, capped:boolean}} Progress */
 /** @typedef {{selection:string, progress:Progress, expires:number}} Checkpoint */
 
-const maxPages = 20;
+export const maxPages = 20;
 const maxCheckpoints = 128;
 const lifetime = 15 * 60 * 1000;
 
@@ -28,9 +28,11 @@ function identity(kind, { context, scope }) {
 /**
  * Keep provider tokens and seen IDs on the server. A lost or expired handle
  * requires a fresh discovery pass. It can never certify an incomplete scan.
- * @type {Factories['createDiscovery']}
+ * Exclude the original before counting the five copies.
+ * @param {import('../../contracts/ports.mjs').Transports & {sourcePageId?:string}} transports
+ * @returns {ReturnType<Factories['createDiscovery']>}
  */
-export function createDiscovery({ jsm, wiki }) {
+export function createDiscovery({ jsm, wiki, sourcePageId }) {
   /** @type {Map<string, Checkpoint>} */
   const checkpoints = new Map();
 
@@ -107,6 +109,7 @@ export function createDiscovery({ jsm, wiki }) {
     const ids = [];
     let capped = false;
     for (const item of batch.items) {
+      if (kind === 'pages' && item.id === sourcePageId) continue;
       const prior = seen.find(row => row.id === item.id || row.key === item.key);
       if (prior) {
         if (prior.id !== item.id || prior.key !== item.key) return fail('PARTIAL');
