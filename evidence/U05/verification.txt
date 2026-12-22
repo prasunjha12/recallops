@@ -1,0 +1,45 @@
+U05 · bfac3d3 · synthetic v1 services · Node 24.24.0 · Chromium 161.0.8219.4
+
+npx playwright test checks/U05/flow.spec.js --project=chromium --trace=on
+✓   1 [chromium] › checks/U05/flow.spec.js:38:1 › complete journey through review, cursor replay, two rescans, verification and closure (2.2s)
+✓   2 [chromium] › checks/U05/flow.spec.js:42:1 › preview paging keeps gaps visible, rejects a stale run and resumes the original cursor (389ms)
+✓   3 [chromium] › checks/U05/flow.spec.js:84:1 › 200% keyboard journey keeps history read-only after explicit closure (528ms)
+✓   4 [chromium] › checks/U05/flow.spec.js:107:1 › 403 at 200% clears previously visible history and remains denied on reload (381ms)
+✓   5 [chromium] › checks/U05/flow.spec.js:128:1 › 429 at 200% preserves outstanding work, waits for retryAfter and retries only by keyboard (487ms)
+✓   6 [chromium] › checks/U05/flow.spec.js:160:3 › blocked delivery stays open after a hard reload without resending (245ms)
+✓   7 [chromium] › checks/U05/flow.spec.js:160:3 › uncertain delivery stays open after a hard reload without resending (242ms)
+✓   8 [chromium] › checks/U05/flow.spec.js:177:1 › invalid closure responses cannot replace the current recall or claim success (278ms)
+✓   9 [chromium] › checks/U05/flow.spec.js:194:1 › no recall and failed permissions give distinct read-only outcomes (277ms)
+✓  10 [chromium] › checks/U05/flow.spec.js:206:1 › 200% zoom through the complete journey with keyboard navigation (2.0s)
+✓  11 [chromium] › checks/U05/flow.spec.js:221:1 › an unread target still blocks closure when all known findings are resolved (269ms)
+11 passed (8.9s)
+Playwright · 338 successful assertions
+
+node --test checks/U05/progress.test.mjs
+✔ only an open, fully covered and resolved recall may close (4.922291ms)
+✔ opaque gap and event reasons stay out of the activity text (0.13225ms)
+✔ History compiles as a standalone native feature with the v1 test IDs (41.401792ms)
+ℹ tests 3
+ℹ pass 3
+ℹ fail 0
+
+npm run test:all
+ℹ tests 59
+ℹ pass 59
+ℹ fail 0
+Test Files  7 passed (7)
+Tests  225 passed (225)
+
+npm run test:ui
+30 passed (10.5s)
+Playwright · 752 successful assertions
+
+ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder forge lint
+No issues found.
+
+Separate synthetic replay with src/frontend/actions from U04 at 53b6df8
+11 passed (8.0s)
+Playwright · 338 successful assertions
+
+SHA-256 of sanitized journey-trace.zip
+037251dab8cacc3db7ab74ea2dbf8332e4d64eb878567027c23e124fad3bf656
