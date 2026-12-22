@@ -13,8 +13,21 @@ resources:
   - key: main
     path: src/frontend/index.jsx
 app:
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
   runtime:
     name: nodejs26.x
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/05071810-c3c6-4686-8660-b65d23368cc3
+permissions:
+  scopes:
+    - read:servicedesk-request
+    - read:jira-work
+    - read:jira-user
+    - read:page:confluence
+    - storage:app
+    - write:servicedesk-request

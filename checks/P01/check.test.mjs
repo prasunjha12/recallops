@@ -5,7 +5,7 @@ import { after, test } from 'node:test';
 import { build } from 'esbuild';
 import { message } from '../../tools/probes/message.mjs';
 import { contention, createProbe, readConfig } from '../../tools/probes/core.mjs';
-import { prepare } from '../../tools/probes/prepare.mjs';
+import { prepare, reviewedShell } from '../../tools/probes/prepare.mjs';
 import { createOnly } from '../../tools/probes/storage.mjs';
 
 let assertions = 0;
@@ -297,7 +297,22 @@ test('expired approval, wrong recipient, additional participant and uncertain wr
 
 test('generates a separate least-privilege package and preserves production isolation', async () => {
   const original = await readFile('manifest.yml', 'utf8');
-  for (const flags of [[], ['--wiki', '--delivery']]) {
+  const shell = reviewedShell(original);
+  equal(reviewedShell(shell), shell);
+  equal(shell.includes('permissions:'), false);
+  equal(shell.includes('compatibility:'), false);
+  for (const change of [
+    original.trimEnd() + '\n    - write:jira-work\n',
+    original.replace('required: false', 'required: true'),
+    original.replace('app:\n', 'app:\n  licensing:\n    enabled: true\n')
+  ]) {
+    assertions++;
+    assert.throws(() => reviewedShell(change), /Review manifest changes/);
+  }
+  for (const flags of [[], ['--wiki'], ['--storage'], ['--delivery'], ['--wiki', '--delivery']]) {
+    const wiki = flags.includes('--wiki');
+    const delivery = flags.includes('--delivery');
+    const storage = flags.includes('--storage') || delivery;
     const stage = await prepare(flags);
     try {
       const generated = await readFile(join(stage.dir, 'manifest.yml'), 'utf8');
@@ -308,11 +323,17 @@ test('generates a separate least-privilege package and preserves production isol
       equal(generated.includes('name: nodejs26.x'), true);
       equal(generated.includes('render: native'), true);
       equal(pkg.scripts, undefined);
-      equal(adapter.includes("method: 'POST'"), flags.length > 0);
-      equal(adapter.includes('requestConfluence'), flags.length > 0);
-      equal(adapter.includes('kvs'), flags.length > 0);
-      equal(generated.includes('write:servicedesk-request'), flags.length > 0);
-      equal(stage.scopes.length, flags.length ? 5 : 2);
+      equal(adapter.includes("method: 'POST'"), delivery);
+      equal(adapter.includes('requestConfluence'), wiki);
+      equal(adapter.includes('kvs'), storage);
+      equal(generated.includes('compatibility:'), wiki);
+      equal(generated.match(/^permissions:/gm)?.length, 1);
+      const expected = ['read:servicedesk-request', 'read:jira-work'];
+      if (wiki) expected.push('read:page:confluence');
+      if (storage) expected.push('storage:app');
+      if (delivery) expected.push('write:servicedesk-request');
+      equal(stage.scopes, expected);
+      equal(generated.split('permissions:\n  scopes:\n')[1], expected.map(scope => '    - ' + scope + '\n').join(''));
       const buildEntry = (entry, platform) => build({
         absWorkingDir: stage.dir, entryPoints: [entry], platform,
         bundle: true, packages: 'external', metafile: true, write: false
