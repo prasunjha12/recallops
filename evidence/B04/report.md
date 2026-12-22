@@ -3,9 +3,11 @@
 | Field | Value |
 |---|---|
 | ID / owner | B04 · Person 2 (run by Claude Code in place of C4, for Shailesh) |
-| Result | **PASS** on a synthetic site. `forge lint` pending, see below |
+| Result | **PASS** on a synthetic site |
 | Base | `main` 280361f87f23ce1d47ade19026e998f9ba943996 (Wave 2 merged) |
 | Branch | `p2/b04` |
+| Result SHA | 84c3e85d8f4a5f5c8ec23e2386bd7c25b6750401 (code and checks; later commits only update evidence) |
+| PR | https://github.com/prasunjha12/recallops/pull/38 |
 | Mode / fixtures | Fixtures only · v1. Tested in approved, open-only and manual modes. No live reads, writes, installs or deploys |
 
 **Live delivery stays off.** `docs/modes.md` lists delivery as BLOCKED with `manual` for planning. Nothing here changes that decision.
@@ -49,7 +51,7 @@ No contract, dependency, manifest or wiring change. Nothing imports the module u
 | `npm run build` | 0 | compiled |
 | `npm run test:ui` | 0 | 19 passed, 416 assertions |
 | `npm run lint`, `eslint src/corrections checks/B04`, `git diff --check` | 0 | clean |
-| `forge lint` | pending | needs a Forge login. Shailesh (app admin) to run on `p2/b04` |
+| `ATL_FORGE_ATTRIBUTION_SKILL_NAME=forge-app-builder npx -y @forge/cli lint` | 0 | No issues found. Run by Shailesh (app admin) on macOS after instructions to switch to `p2/b04`. The pasted output does not show the branch |
 
 The check runs the real merged P02 access control, P03 store, B01 Jira adapter, B02 page reader and B03 classifier over a simulated site that counts posts. A separate group runs against the shared F03 fakes.
 
