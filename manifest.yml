@@ -5,7 +5,7 @@ modules:
       resolver:
         function: resolver
       render: native
-      title: recallops
+      title: recallOps
   function:
     - key: resolver
       handler: index.handler
