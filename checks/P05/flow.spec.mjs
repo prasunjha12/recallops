@@ -12,7 +12,13 @@ async function workspace(page, baseURL, info, options) {
   const s = site(options);
   const issues = { external: 0, errors: 0, canary: 0 };
   const steps = [];
+  let interrupted = false;
   await page.exposeFunction('p05Invoke', async (method, input) => {
+    // Interrupt the first automatic continuation before it reaches the resolver.
+    if (method === 'scan' && steps.length === 1 && !interrupted) {
+      interrupted = true;
+      throw new Error('Lost connection');
+    }
     if (method === 'scan') steps.push(input);
     const reply = await s.invoke(method, input);
     if (JSON.stringify(reply).includes(canary)) issues.canary++;
@@ -89,8 +95,7 @@ test('production workspace and bridge client through real Forge resolver modules
   await expect(id('history-run')).toHaveValue(steps[0].runId);
   await expect(id('history-run')).toBeDisabled();
   await scan.click();
-  await expect(id('history-event-scan')).toHaveCount(2);
-  await scan.click();
+  await expect(id('history-event-scan')).toHaveCount(3);
   await expect(id('history-coverage')).toHaveText('Coverage complete');
   expect(steps.map(s => s.cursor)).toEqual([undefined, 'next-1', 'next-2']);
   expect(new Set(steps.map(s => s.runId)).size).toBe(1);
@@ -113,10 +118,12 @@ test('production workspace and bridge client through real Forge resolver modules
   await button('History').click();
   await expect(id('history-event-posted')).toHaveCount(1);
   for (let run = 1; run <= 2; run++) {
-    for (let i = 1; i <= 3; i++) {
-      await scan.click();
-      await expect(id('history-event-scan')).toHaveCount(3 * run + i);
-    }
+    await scan.click();
+    await expect(id('history-event-scan')).toHaveCount(3 * (run + 1));
+    const batch = steps.slice(3 * run);
+    expect(batch.map(s => s.cursor)).toEqual([undefined, 'next-1', 'next-2']);
+    expect(new Set(batch.map(s => s.runId)).size).toBe(1);
+    expect(batch[0].runId).not.toBe(steps[3 * run - 1].runId);
     await expect(close).toBeDisabled();
     await expect(id('history-outstanding')).toContainText('Assigned');
     expect(s.posts).toEqual([{ key: keys.A, public: true, body: correctionText(source()) }]);
