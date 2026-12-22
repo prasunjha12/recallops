@@ -4,7 +4,7 @@ import { asUser, route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { makeResolver } from '@forge/resolver';
 import { inputs, isMethod, methods } from '../contracts/client.mjs';
-import { list, oneOf, positive, record, shape, text, utc } from '../contracts/schema.mjs';
+import { list, oneOf, positive, record, shape, text, union, utc } from '../contracts/schema.mjs';
 import { createAuth, hasIdentity } from './resolvers/auth.js';
 import { createHandlers, fail } from './resolvers/handlers.js';
 import { createStore } from './storage/index.js';
@@ -21,15 +21,16 @@ import { createSender } from './corrections/index.js';
 /** @import { Input, Method } from '../contracts/client.mjs' */
 /** @import { Recall } from '../contracts/model.mjs' */
 /** @import { Dependencies } from './orchestration/state.js' */
-/** @typedef {import('../contracts/schema.mjs').Infer<typeof isInstallation>} Installation */
-/** @typedef {NonNullable<Installation['reply']>} ReviewedReply */
+/** @template G @typedef {import('../contracts/schema.mjs').Infer<G>} Infer */
+/** @typedef {Infer<typeof isInstallation>} Installation */
+/** @typedef {NonNullable<Infer<typeof isReviewed>['reply']>} ReviewedReply */
 
 // SDK bindings are server-only. No tenant, role, mode or recipient comes from invoke payloads.
 /** @typedef {{api:{asUser:typeof asUser}, kvs:Pick<typeof kvs, 'get'|'set'>,
  *   installation:(id:string)=>unknown, runtime?:Runtime, cacheReads?:boolean}} Platform */
 
 const delivery = oneOf('manual', 'open-only', 'approved');
-const isInstallation = shape({
+const isReviewed = shape({
   installationId: text, permissionsConfirmed: oneOf(true), durableClaims: oneOf(true), modesConfirmed: oneOf(true),
   modes: shape({ sourceMode: oneOf('manual', 'page'), authorMode: oneOf('self', 'verified'), deliveryMode: delivery }),
   pages: list(shape({ pageId: text, oldVersion: positive, affectedVersion: text, variants: list(text) }))
@@ -39,12 +40,31 @@ const isInstallation = shape({
     expiresAt: utc, recallId: text, revision: positive, findingId: text, evidenceRevision: positive, draftId: text
   })
 });
+const isStandard = shape({
+  installationId: text, access: oneOf('standard'),
+  modes: shape({ sourceMode: oneOf('page'), authorMode: oneOf('self'), deliveryMode: oneOf('manual') })
+});
+const isInstallation = union(isReviewed, isStandard);
 
-/** Operator-controlled server configuration for one reviewed installation.
- * @returns {unknown} */
-function installation() {
+/** Any site can run this profile without operator setup. It confirms nothing about the site.
+ * The app has no way to post, only the current agent's own messages count as agent advice,
+ * and every read is checked and runs as that user. No other mode fits this shape.
+ * The reviewer states the affected version because Confluence does not record one.
+ * @param {string} installationId @returns {Infer<typeof isStandard>} */
+export const standard = installationId => ({
+  installationId, access: 'standard', modes: { sourceMode: 'page', authorMode: 'self', deliveryMode: 'manual' }
+});
+
+/** Operator configuration applies only to its own installation. Every other site gets the
+ * standard profile. Unreadable or incomplete configuration still blocks.
+ * @param {string} installationId @returns {unknown} */
+function installation(installationId) {
+  const saved = process.env.RECALLOPS_P05_CONFIG;
+  if (!saved) return standard(installationId);
   try {
-    return JSON.parse(process.env.RECALLOPS_P05_CONFIG ?? 'null');
+    const config = JSON.parse(saved);
+    if (!isReviewed(config)) return;
+    return config.installationId === installationId ? config : standard(installationId);
   } catch {
     // Never log configuration, recipient records or parse errors.
   }
@@ -172,9 +192,14 @@ export function invocationProofs(raw, enabled = true) {
   return { jsm: reuse('jsm'), wiki: reuse('wiki'), clear: () => memo.clear() };
 }
 
-/** @param {Installation} installation @param {Context} context @param {Input<'source'>} selection */
-function metadata(installation, context, { pageId, oldVersion }) {
-  const matches = installation.pages.filter(p => p.pageId === pageId && p.oldVersion === oldVersion);
+/** @param {Installation} installation @param {Context} context
+ * @param {Input<'source'> & {affectedVersion?:string}} selection */
+function metadata(installation, context, { pageId, oldVersion, affectedVersion: stated }) {
+  if ('access' in installation && installation.installationId === context.installationId) {
+    // Until a reviewer states the version, the comparison says that it has none.
+    return { affectedVersion: stated ?? 'unspecified', variants: [] };
+  }
+  const matches = 'access' in installation ? [] : installation.pages.filter(p => p.pageId === pageId && p.oldVersion === oldVersion);
   if (installation.installationId !== context.installationId || matches.length !== 1 ||
       !text(matches[0].affectedVersion) || matches[0].affectedVersion === 'unspecified') {
     throw new Error('No reviewed comparison');
@@ -210,9 +235,24 @@ async function audience(jsm, { context, command, view }, reply, runtime) {
   }
 }
 
-/** @param {Platform} platform @param {Installation} installation @param {Context} context @param {Method} method */
-function compose(platform, installation, context, method) {
-  const { modes, reply } = installation;
+/** People see page links, not numeric space IDs. Look up the space of the first selected copy as
+ * the current user. P02 still requires every copy to be readable and in that one space.
+ * @param {Transport} wiki @param {Context} context @param {Input<'start'>} command */
+async function withSpace(wiki, context, command) {
+  const { scope } = command;
+  if (command.source.mode !== 'page' || scope.spaceId || !scope.pageIds.length) return command;
+  const path = '/wiki/api/v2/pages/' + encodeURIComponent(scope.pageIds[0]);
+  const { status, body } = await wiki({ context, method: 'GET', path });
+  const page = status === 200 ? proof(path, body) : undefined;
+  if (!page || !('spaceId' in page) || !text(page.spaceId)) return command;
+  return { ...command, scope: { ...scope, spaceId: page.spaceId } };
+}
+
+/** @param {Platform} platform @param {Installation} installation @param {Context} context
+ * @param {Method} method @param {unknown} command */
+function compose(platform, installation, context, method, command) {
+  const { modes } = installation;
+  const reply = 'reply' in installation ? installation.reply : undefined;
   const runtime = platform.runtime ?? { now: () => new Date().toISOString(), newId: randomUUID };
   const raw = forgePorts(platform, context);
   const proofs = invocationProofs(raw, platform.cacheReads);
@@ -279,6 +319,8 @@ function compose(platform, installation, context, method) {
   /** @type {Sender} */
   const sender = {
     async approve(args) {
+      // Claims and posting need operator-confirmed capabilities, which the standard profile never has.
+      if ('access' in installation) return { ok: false, error: { code: 'BLOCKED' } };
       const { recall } = args.view;
       const workflow = await audience(raw.jsm, args, reply, runtime);
       if (!workflow || workflow === 'unknown' || (modes.deliveryMode === 'open-only' && workflow !== 'open')) {
@@ -316,7 +358,12 @@ function compose(platform, installation, context, method) {
       }).approve(args);
     }
   };
-  const operations = withPageMetadata((identity, selection) => metadata(installation, identity, selection))({
+  // On start, the reviewer's stated version is the one to confirm. A missing one stays refused.
+  const stated = method === 'start' && inputs.start(command) ? command.source.affectedVersion : undefined;
+  const operations = withPageMetadata((identity, selection) => {
+    if (stated === 'unspecified') throw new Error('No stated version');
+    return metadata(installation, identity, { ...selection, ...(stated && { affectedVersion: stated }) });
+  })({
     ...deps, sender, scanner: createScanner(deps)
   });
   // P02 performs the last disclosure check after Operations returns. Never
@@ -351,8 +398,10 @@ export function createHandler(platform) {
       if (!isInstallation(installation) || installation.installationId !== identity.installationId) return fail('BLOCKED');
       const { modes } = installation;
       if (review && payload.expectedDelivery !== modes.deliveryMode) return fail('STALE');
-      const handlers = compose(platform, structuredClone(installation), identity, method);
-      const result = await handlers[method]({ context: identity, payload: command });
+      const selected = method === 'start' && inputs.start(command) && modes.sourceMode === 'page'
+        ? await withSpace(forgePorts(platform, identity).wiki, identity, command) : command;
+      const handlers = compose(platform, structuredClone(installation), identity, method, selected);
+      const result = await handlers[method]({ context: identity, payload: selected });
       if (!initial || !result.ok) return result;
       return { result, sourceMode: modes.sourceMode, deliveryMode: modes.deliveryMode };
     };

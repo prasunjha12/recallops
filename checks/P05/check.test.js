@@ -31,7 +31,7 @@ const request = '/rest/servicedeskapi/request/' + keys.A;
 const requestKeys = [keys.A, keys.B];
 const context = { actorId: actor, installationId: tenant };
 
-test('Forge exposes only v1, ignores browser context and requires a configured installation', async () => {
+test('Forge exposes only v1, ignores browser context and rejects unusable configuration', async () => {
   const s = site();
   const resolve = createHandler(s.platform(actor));
   const event = { call: { functionKey: 'get', payload: latest }, context: {
@@ -46,7 +46,7 @@ test('Forge exposes only v1, ignores browser context and requires a configured i
   }
   expect(await resolve(event)).toEqual(error('DENIED'));
   expect(await resolve(event, { principal: backend.principal })).toEqual(error('DENIED'));
-  vi.stubEnv('RECALLOPS_P05_CONFIG', undefined);
+  vi.stubEnv('RECALLOPS_P05_CONFIG', '{}');
   expect(await handler(event, backend)).toEqual(error('BLOCKED'));
   for (const gate of ['modesConfirmed', 'permissionsConfirmed', 'durableClaims']) {
     s.config[gate] = false;
@@ -68,13 +68,13 @@ function sdk(s) {
     { principal: { accountId: actor }, installation: { ari: { installationId } } });
 }
 
-test('exported Forge entry requires a strict installation and confirmed modes before SDK access', async () => {
+test('exported Forge entry rejects unusable configuration before SDK access and gives other sites the standard profile', async () => {
   const s = site();
   const invoke = sdk(s);
   const setup = { command: latest };
   const config = s.config;
-  for (const value of [undefined, '{', '{}', ...[
-    { ...config, installationId: 'other' }, { ...config, modesConfirmed: false },
+  for (const value of ['{', '{}', ...[
+    { ...config, installationId: 'other', durableClaims: false }, { ...config, modesConfirmed: false },
     { ...config, durableClaims: false }, { ...config, permissionsConfirmed: false },
     { ...config, modes: { ...config.modes, authorMode: 'any' } },
     { ...config, pages: [{ ...config.pages[0], oldVersion: 0 }] },
@@ -84,7 +84,6 @@ test('exported Forge entry requires a strict installation and confirmed modes be
     expect(await invoke('get', setup)).toEqual(error('BLOCKED'));
   }
   vi.stubEnv('RECALLOPS_P05_CONFIG', JSON.stringify(config));
-  expect(await invoke('get', setup, 'foreign')).toEqual(error('BLOCKED'));
   expect(await invoke('get', { ...setup, deliveryMode: 'manual' })).toEqual(error('INVALID'));
   expect(asUser).not.toHaveBeenCalled();
   expect(kvs.get).not.toHaveBeenCalled();
@@ -92,6 +91,11 @@ test('exported Forge entry requires a strict installation and confirmed modes be
   expect(await invoke('get', setup)).toEqual({ result: { ok: true, data: null },
     sourceMode: 'page', deliveryMode: 'approved' });
   expect(await invoke('get', latest)).toEqual({ ok: true, data: null });
+  // This site's reviewed settings and reply never reach another installation.
+  const standard = { result: { ok: true, data: null }, sourceMode: 'page', deliveryMode: 'manual' };
+  expect(await invoke('get', setup, 'foreign')).toEqual(standard);
+  vi.stubEnv('RECALLOPS_P05_CONFIG', undefined);
+  expect(await invoke('get', setup)).toEqual(standard);
   s.state.allowed = false;
   expect(await invoke('get', setup)).toEqual(error('DENIED'));
 });

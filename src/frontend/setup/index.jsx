@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Box, Button, Heading, Inline, Lozenge, SectionMessage, Stack, Text } from '@forge/react';
 import { inputs, results } from '../../../contracts/client.mjs';
 import { isView } from '../../../contracts/model.mjs';
-import { blank, pageFor, prepareStart, scopeFor } from './selection.mjs';
+import { blank, needsVersion, pageFor, prepareStart, recent, scopeFor } from './selection.mjs';
 import { Comparison, Field, Targets } from './details.jsx';
 
 /** @typedef {import('../../../contracts/ui.mjs').ViewProps<React.ReactElement>} Props */
@@ -15,7 +15,9 @@ const startId = 'setup-start';
 
 /** @param {Props} props */
 export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, navigate }) {
-  const [fields, setFields] = useState(blank);
+  const [fields, setFields] = useState(() => ({ ...blank, ...recent() }));
+  // Inputs keep their own text. Replacing the form's text needs fresh inputs.
+  const [form, setForm] = useState(0);
   const [manualEntry, setManualEntry] = useState(false);
   const manual = sourceMode === 'manual' || manualEntry;
   const [pin, setPin] = useState(/** @type {Source | null} */ (null));
@@ -29,15 +31,23 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
 
   /** @param {keyof typeof blank} name @param {string} value */
   function change(name, value) {
-    if (name === 'pageId' || name === 'oldVersion') setPin(null);
-    setFields(previous => ({ ...previous, [name]: value }));
+    // A stated product version belongs to one page and one withdrawn version of it.
+    const selection = name === 'pageId' || name === 'oldVersion';
+    if (selection) setPin(null);
+    setFields(previous => ({ ...previous, ...(selection && { affectedVersion: '' }), [name]: value }));
     setMessage('');
     clientId.current = '';
   }
 
+  /** @param {typeof blank} next */
+  function refill(next) {
+    setFields(next);
+    setForm(count => count + 1);
+  }
+
   function switchSource() {
     setManualEntry(!manual);
-    setFields({ ...blank, projectKey: fields.projectKey, requestKeys: fields.requestKeys,
+    refill({ ...blank, projectKey: fields.projectKey, requestKeys: fields.requestKeys,
       from: fields.from, to: fields.to });
     setPin(null);
     setMessage('');
@@ -48,7 +58,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
   function failed(operation, { code, retryAfter }) {
     if (code === 'DENIED') {
       setPin(null);
-      setFields(blank);
+      refill({ ...blank, ...recent() });
       setReceipt('');
       clientId.current = '';
       onSelect(null);
@@ -57,7 +67,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
     if (code === 'STALE') setPin(null);
     if (code === 'RETRY' && retryAfter) setRetryAt({ ...retryAt, [operation]: Date.now() + retryAfter * 1000 });
     const advice = {
-      DENIED: 'Access denied. Check your project and page permissions.',
+      DENIED: 'Access denied. Check the IDs and your project and page access. If Confluence is not connected, enter the guidance manually.',
       INVALID: 'Check the page ID, version and scope.',
       BLOCKED: 'Source unavailable. You can enter the guidance manually.',
       PARTIAL: 'The source is incomplete. Check the page or enter the guidance manually.',
@@ -124,7 +134,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
       }
       // Replace the start action with the saved recall, including on an immediate response.
       setReceipt(operation === 'start' ? 'Recall started' : 'Latest recall restored');
-      setFields(blank);
+      refill({ ...blank, ...recent() });
       setPin(null);
     } catch {
       setMessage(operation === 'start' ? 'Start could not be confirmed. Restore the latest recall before trying again.' :
@@ -176,7 +186,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
 
   /** @param {keyof typeof blank} name @param {string} label @param {string} [hint]
    * @param {'date'|'text'|'multiline'} [type] */
-  const field = (name, label, hint, type) => <Field {...{ name, label, hint, type, disabled, change }} value={fields[name]} />;
+  const field = (name, label, hint, type) => <Field key={name + form} {...{ name, label, hint, type, disabled, change }} value={fields[name]} />;
 
   return <Stack space="space.250" testId="setup-form">
     <Inline space="space.150" alignBlock="center" shouldWrap>
@@ -197,7 +207,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
       {field('affectedVersion', 'Affected version')}
     </> : <>
       <Inline space="space.150" alignBlock="end" shouldWrap>
-        {field('pageId', 'Source page ID')}
+        {field('pageId', 'Source page ID', 'ID or page link')}
         {field('oldVersion', 'Withdrawn version')}
         <Button isDisabled={disabled} onClick={() => run('compare')}>
           {pending === 'compare' ? 'Comparing…' : 'Compare versions'}
@@ -205,6 +215,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
       </Inline>
       {lastAction === 'compare' && notice}
       {pin && <Comparison source={pin} />}
+      {needsVersion(pin) && field('affectedVersion', 'Affected version', 'Product version, such as 4.2')}
     </>}
     <Heading as="h3" size="small">Where to look</Heading>
     <Inline space="space.150" shouldWrap>
@@ -213,7 +224,7 @@ export function Setup({ client, view, ownerId, sourceMode, onChange, onSelect, n
     </Inline>
     {!manual && <Inline space="space.150" shouldWrap>
       {field('spaceId', 'Space ID (optional)')}
-      {field('pageIds', 'Copy page IDs (optional)', 'Max 5, use commas')}
+      {field('pageIds', 'Copy page IDs (optional)', 'IDs or links, max 5')}
     </Inline>}
     <Inline space="space.150" shouldWrap>
       {field('from', 'From (UTC)', '', 'date')}

@@ -112,7 +112,7 @@ export function Decisions({ view, finding, ownerId, busy, decide }) {
     {can('assign') && <Stack space="space.100">
       {finding.assignee && <Text testId="actions-assignee">{`Assigned to ${finding.assignee === ownerId ? 'you' : finding.assignee}`}</Text>}
       <Label {...labels(ownerField)}>Owner</Label>
-      <Textfield id={ownerField} name="assignee" testId="actions-owner" value={assignee} isDisabled={busy}
+      <Textfield id={ownerField} name="assignee" testId="actions-owner" defaultValue={assignee} isDisabled={busy}
         onChange={event => setAssignee(event.target.value)} />
       <Inline space="space.100" shouldWrap>
         <Button testId="actions-assign" isDisabled={busy || !assignee.trim() || assignee.trim() === finding.assignee}
