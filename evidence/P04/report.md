@@ -84,3 +84,9 @@ Proposed F01 change for review is a trusted server lookup on the factory depende
 - Persist the original run ID in each scan event's `externalId`. Resume using the last scan event, current revision and exact `nextCursor`. A new run starts without a cursor after the prior batches end. P04 sends the consumed cursor and run ID to P03. Reload after STALE, BUSY or failed reads. A failed read can leave committed partial progress. Honor retry delays.
 - Show the exact server draft and request key before human approval. Pass Writer only to B04. B04 must recheck actual recipients, role, workflow, source, history, current draft and durable claim immediately before transport. V1 has no participant roster. The fixture proves request binding only. Reconcile uncertain outcomes from evidence without repeating delivery.
 - Verify live P03 conditional writes, access-check latency, snapshot limits, source metadata, adapter compatibility and authorized modes before enabling any live workflow. Keep delivery gated. Confirm manual follow-up where required. No live storage, customer communications, installation, registration, deployment, release or merge occurred.
+
+## Wave 3 review follow-up
+
+The original counts above describe the initial implementation. During combined review, U04 expected manual approval to append an approval event while P04 returned BLOCKED. P04 now records the exact draft ID locally after fresh permission, source, revision and history checks. Manual approval leaves the finding ready for human follow-up. It cannot call Sender, claim or Writer. Only actual app delivery goes through B04.
+
+The focused Node 24 replay with console interception disabled passed 28 tests and 456 assertions, including idempotent manual approval, stale replay refusal and zero delivery effects. Typecheck, ESLint and whitespace checks exited 0. This change leaves Forge scopes and all live gates unchanged.

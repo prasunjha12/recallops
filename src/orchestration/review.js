@@ -114,20 +114,32 @@ export async function delegated(deps, context, before, after) {
  * @param {Input<'approve'>} command @param {Finding} finding */
 export async function approve(deps, context, view, command, finding) {
   const { recall } = view;
-  if (recall.coverage !== 'complete' || recall.source.mode !== 'page' ||
+  const manual = deps.deliveryMode === 'manual' || recall.source.mode === 'manual';
+  if (recall.coverage !== 'complete' ||
       finding.draft !== correctionText(recall.source) || recall.source.affectedVersion === 'unspecified' ||
-      !['approved', 'open-only'].includes(deps.deliveryMode)) return fail('BLOCKED');
+      !['approved', 'open-only', 'manual'].includes(deps.deliveryMode)) return fail('BLOCKED');
   const pin = await currentPin(deps, context, view);
   if (!pin.ok) return pin;
   const status = await currentThread(deps, context, view, finding);
   if (!status.ok) return status;
-  if (status.data === 'unknown' || (deps.deliveryMode === 'open-only' && status.data !== 'open')) {
+  if (!manual && (status.data === 'unknown' || (deps.deliveryMode === 'open-only' && status.data !== 'open'))) {
     return fail('BLOCKED');
   }
   // A concurrent decision may have landed during the preflight reads.
   const latest = await load(deps, context, { recallId: recall.id });
   if (!latest.ok) return latest;
   if (!isDeepStrictEqual(latest.data, view)) return fail('STALE');
+
+  // Manual approval records a decision only. Never hand it to a sender
+  // that may have been configured for automatic delivery.
+  if (manual) {
+    const last = view.events.filter(e => e.findingId === finding.id).at(-1);
+    if (last?.action === 'approve' && last.externalId === command.draftId) return ok(view);
+    advance(deps, view, 'approve', 'manual-approval', {
+      findingId: finding.id, externalId: command.draftId
+    });
+    return save(deps, context, view);
+  }
 
   try {
     const sent = await deps.sender.approve(structuredClone({ context, command, view }));

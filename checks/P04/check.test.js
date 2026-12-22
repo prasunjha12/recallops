@@ -410,7 +410,8 @@ test('manual attestation keeps local decisions through reload with no page reads
   expect(await call('source', selection)).toEqual(fail('BLOCKED'));
   let view = await scan(await data('start', input));
   expect(view.events[0].reason).toBe('reviewer-attested');
-  expect(await call('approve', approval(view))).toEqual(fail('BLOCKED'));
+  view = await data('approve', approval(view));
+  expect(view.events.at(-1)).toMatchObject({ action: 'approve', reason: 'manual-approval' });
   view = await data('decide', decision(view, keys.X, 'escalate'));
   view = await data('decide', decision(view, keys.A, 'exclude'));
   const restored = await w.reload(createOperations).data('get', latest);
@@ -506,12 +507,19 @@ test('concurrent exclusion during thread recheck prevents even a Sender call', a
   expect(effects(w.p)).toEqual([1, 0, 0, 0]);
 });
 
-test('open-only delivery denies a closed request, manual delivery never delegates', async () => {
-  for (const deliveryMode of ['open-only', 'manual']) {
-    const w = world('review', { deliveryMode });
-    expect(await w.call('approve', approval(w.p.view))).toEqual(fail('BLOCKED'));
-    expect(effects(w.p)).toEqual([0, 0, 0, 0]);
-  }
+test('open-only refuses closed A, manual approval records the exact draft without delivery', async () => {
+  const limited = world('review', { deliveryMode: 'open-only' });
+  expect(await limited.call('approve', approval(limited.p.view))).toEqual(fail('BLOCKED'));
+  expect(effects(limited.p)).toEqual([0, 0, 0, 0]);
+  const w = world('review', { deliveryMode: 'manual' });
+  const input = approval(w.p.view);
+  const result = await w.data('approve', input);
+  expect(result.events.at(-1)).toMatchObject({ action: 'approve', reason: 'manual-approval',
+    findingId: input.findingId, externalId: input.draftId });
+  expect(finding(result, keys.A).state).toBe('ready');
+  expect(await w.data('approve', approval(result))).toEqual(result);
+  expect(await w.call('approve', input)).toEqual(fail('STALE'));
+  expect(effects(w.p)).toEqual([1, 0, 0, 0]);
 });
 
 test('rate limits retain the delay and durable incomplete coverage without automatic retries', async () => {
