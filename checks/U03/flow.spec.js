@@ -7,9 +7,13 @@ const { test, expect } = require('@playwright/test');
 /** @type {typeof import('../../contracts/ui.mjs').counterTestId} */ let counterTestId;
 let oldText = '';
 let replacement = '';
+/** The request key or page a person sees for a fixture alias. */
+let name = id => id;
 test.beforeAll(async () => {
   ({ testIds, counterTestId } = await import('../../contracts/ui.mjs'));
-  ({ oldText, replacement } = (await import('../../fixtures/v1.mjs')).source());
+  const { keys, source } = await import('../../fixtures/v1.mjs');
+  ({ oldText, replacement } = source());
+  name = id => keys[id] ?? `Page ${id}`;
 });
 const harness = '/checks/U03/harness.html';
 const shots = 'evidence/U03';
@@ -43,7 +47,7 @@ test.afterEach(async ({ page, browser }, info) => {
 async function select(page, id) {
   await page.getByTestId(`review-row-${id}`).click();
   const detail = page.getByTestId(testIds.detail);
-  await expect(detail.getByRole('heading', { level: 3 })).toContainText(`${id} ·`);
+  await expect(detail.getByRole('heading', { level: 3 })).toHaveText(name(id));
   await expect(page.getByTestId(`review-item-${id}`).getByTestId('review-selected')).toBeVisible();
   return detail;
 }
@@ -133,7 +137,7 @@ test('keyboard: rows and filters are reachable, Enter and Space select, focus st
   await rowA.focus();
   await expect(rowA).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId(testIds.detail).getByRole('heading', { level: 3 })).toContainText('A ·');
+  await expect(page.getByTestId(testIds.detail).getByRole('heading', { level: 3 })).toHaveText(name('A'));
   let reached = false;
   for (let i = 0; i < 12 && !reached; i++) {
     await page.keyboard.press('Tab');
@@ -142,7 +146,7 @@ test('keyboard: rows and filters are reachable, Enter and Space select, focus st
   expect(reached).toBe(true);
   expect(await page.getByTestId('review-row-B').evaluate(node => node.matches(':focus-visible'))).toBe(true);
   await page.keyboard.press(' ');
-  await expect(page.getByTestId(testIds.detail).getByRole('heading', { level: 3 })).toContainText('B ·');
+  await expect(page.getByTestId(testIds.detail).getByRole('heading', { level: 3 })).toHaveText(name('B'));
   await page.getByTestId('review-filter-review').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('review-showing')).toHaveText('Showing Needs review: 2 of 5');
@@ -174,4 +178,13 @@ test('empty preview scenario shows guidance instead of a false empty queue', asy
   await page.goto('/review?scenario=empty');
   await expect(page.getByTestId(testIds.queue)).toContainText('No recall to review');
   await expect(page.locator('[data-testid^="review-row-"]')).toHaveCount(0);
+});
+
+test('generated finding IDs, as in the live app, never reach the screen', async ({ page }) => {
+  await page.goto(`${harness}?aliases=A,B,D&case=generated-ids`);
+  const queue = page.getByTestId(testIds.queue);
+  for (const id of ['A', 'B', 'D']) await expect(queue.getByRole('button', { name: new RegExp(`^${name(id)} · `) })).toHaveCount(1);
+  await queue.getByRole('button', { name: /^DEMO-1 · / }).click();
+  await expect(page.getByTestId(testIds.detail).getByRole('heading', { level: 3 })).toHaveText('DEMO-1');
+  await expect(page.locator('body')).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 });

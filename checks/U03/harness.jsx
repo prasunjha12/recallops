@@ -31,6 +31,10 @@ async function load() {
     const advice = view.evidence.find(item => item.visibility === 'public');
     if (advice) advice.excerpt = '<img src=x onerror="window.__u03xss=1"><b>bold</b>';
   }
+  if (params.get('case') === 'generated-ids') {
+    view = structuredClone(view);
+    for (const finding of view.findings) finding.id = crypto.randomUUID();
+  }
   return view;
 }
 

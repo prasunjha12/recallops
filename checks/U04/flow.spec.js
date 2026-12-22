@@ -6,9 +6,13 @@ const { test, expect } = require('@playwright/test');
 /** @type {typeof import('../../contracts/ui.mjs').counterTestId} */ let counterId;
 let replacement = '';
 let message = '';
+/** The request key or page a person sees for a fixture alias. */
+let name = id => id;
 test.beforeAll(async () => {
   ({ testIds: ids, counterTestId: counterId } = await import('../../contracts/ui.mjs'));
-  const s = (await import('../../fixtures/v1.mjs')).source();
+  const { keys, source } = await import('../../fixtures/v1.mjs');
+  name = id => keys[id] ?? `Page ${id}`;
+  const s = source();
   ({ replacement } = s);
   message = (await import('../../contracts/model.mjs')).correctionText(s);
 });
@@ -37,7 +41,7 @@ const by = (page, id) => page.getByTestId(id);
 const count = (page, key, n) => expect(by(page, counterId(key))).toHaveText(String(n));
 async function choose(page, id) {
   await by(page, `actions-target-${id}`).click();
-  await expect(by(page, 'actions-panel').getByRole('heading', { level: 4 })).toContainText(`${id} ·`);
+  await expect(by(page, 'actions-panel').getByRole('heading', { level: 4 })).toHaveText(name(id));
 }
 async function open(page, scenario, id = 'A') {
   await page.goto(`/actions?scenario=${scenario}`);
@@ -318,4 +322,12 @@ test('inside the review screen, the same controls act on the selected finding', 
   await slot.getByTestId(ids.approve).click();
   await expect(page.getByTestId('review-state-A')).toHaveText('Correction posted');
   await count(page, 'Client.approve', 1);
+});
+
+test('generated finding IDs, as in the live app, never reach the screen', async ({ page }) => {
+  await page.goto('/checks/U04/harness.html?aliases=A,D&fault=generated-ids');
+  await expect(by(page, 'actions-targets').getByRole('button')).toHaveText([/^DEMO-1 · /, /^Page D · /]);
+  await page.getByRole('button', { name: /^Page D · / }).click();
+  await expect(by(page, 'actions-panel').getByRole('heading', { level: 4 })).toHaveText('Page D');
+  await expect(page.locator('body')).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-/);
 });
