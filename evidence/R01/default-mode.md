@@ -1,6 +1,6 @@
 # R01 · Works on a site nobody configured
 
-**Fixture PASS · Live replay pending** · 22 December 2026 IST · [Issue #21](https://github.com/prasunjha12/recallops/issues/21)
+**Fixture PASS · Live setup and scan PASS** · 22 December 2026 IST · [Issue #21](https://github.com/prasunjha12/recallops/issues/21)
 
 Base `046bdedc5af5061471ff031d334c889da28ce8f0`, branch `shared/r01-default-mode`. This covers one part of R01. The production deploy, sharing link and install check remain.
 
@@ -31,6 +31,23 @@ The backend accepted one installation, named in an operator variable. On any oth
 `checks/R01/check.test.mjs` runs the full recall through the real handler on an unconfigured installation, plus manual entry, denied access, forged text, a wrong space and app delivery modes. `checks/R01/flow.spec.mjs` types quickly into inputs that apply values late, as Forge does. With the old controlled inputs it fails: "3014657" becomes "014657".
 
 Two P05 tests expected an unconfigured site to be blocked. They now expect the standard profile and still require unusable settings to be blocked.
+
+## Live replay without operator settings
+
+The contributor removed the operator variable and deployed commit `e73cf27` to their own `test` environment on the demo site. Forge lint found no issues. No new scopes. Claude Code operated the owner's browser.
+
+| Step | Observed |
+|---|---|
+| Open the app | Loaded normally. The recall closed earlier was still there. |
+| Fill in setup by fast scripted typing, with two page links and no space ID | Every character kept. Dates prefilled. |
+| Compare | Page ID read from the link. Both texts shown, then a field for the affected version. |
+| Start and scan | Space found from the copy. Coverage complete in 3 steps of 7.3 to 10.8 seconds. The open request with the advice was ready for approval, the warning excluded, the copy in need of review. |
+| Enter manually | Recall started with Jira only. It was refused before this change. |
+| Public replies | Unchanged on all three requests |
+
+This run stopped before approval. The full journey through correction, verification and closing passed earlier on the same site with operator settings, in [PR 49](https://github.com/prasunjha12/recallops/pull/49), and passes here on synthetic transports. This is still a contributor's site, so R02 must confirm a real clean install.
+
+Before the replay, the app showed only grey placeholders on one network. Another vendor's Forge app on the site did the same, and both the check of the Forge content host and the app worked after switching to a phone hotspot.
 
 ## Limits
 
