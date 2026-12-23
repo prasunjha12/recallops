@@ -6,7 +6,7 @@ Use Node 24, the locked dependencies and Playwright Chromium. Run from the repos
 npx playwright test checks/U05/flow.spec.js --project=chromium --trace=on
 ```
 
-The spec uses U04 when `src/frontend/actions/index.jsx` exists. Before U04 lands it explicitly selects the [mock actions](mock-actions.jsx). The separate [Playwright host](host.jsx) mounts U01, U02, U03 and U05 with that slot and the local UI Kit boundary. A per-test F03 service stays in the test process. A browser reload discards React state and retrieves the saved recall through `Client.get`. The standard preview is also tested directly at `/history`.
+The spec uses the U04 actions screen. The [mock actions](mock-actions.jsx) remain available for isolated fixture checks. The separate [Playwright host](host.jsx) mounts U01, U02, U03 and U05 with that slot and the local UI Kit boundary. A per-test F03 service stays in the test process. A browser reload discards React state and retrieves the saved recall through `Client.get`. The standard preview is also tested directly at `/history`.
 
 ## P05 integration
 
@@ -29,7 +29,7 @@ For each run, use a fresh Playwright page. The optional `capture(name)` callback
 
 When P04 returns a cursor, History reads the run ID from the latest scan event's `externalId`. After a full page reload, choose **Resume scan** to continue with the saved revision and cursor. The ID is read-only. If a target could not be read, finish the remaining steps and rescan to clear the gap.
 
-Run `npx playwright test checks/U05/flow.spec.js --project=chromium -g "hard reload resumes"` to replay both interruptions. The tests use F03 with P04's scan event format. They drop the first response or return a 429 after saving progress, then reload without typing an ID. Resuming must commit exactly one more step and send no replies.
+Run `npx playwright test checks/U05/flow.spec.js --project=chromium -g "hard reload resumes"` to replay both interruptions. The tests use F03 with P04's scan event format. They drop the first response or return a 429 after saving progress, then reload without typing an ID. Resuming continues from the saved cursor, processes remaining targets sequentially and sends no replies. Leaving History stops further requests. An in-flight step can still finish.
 
 ## Manual preview
 

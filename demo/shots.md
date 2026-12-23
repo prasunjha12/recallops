@@ -1,4 +1,6 @@
-# recallOps | Four-minute recording plan
+# recallOps | Four-minute rehearsal plan
+
+The README links the supplied video. This plan describes a rehearsal, not a transcript. For a standard installation use the manual delivery take. If discovery is available, retain only A, B and D before starting. Stay in History while each scan advances.
 
 **Target 04:00** · One continuous take · English narration · Synthetic records only
 
@@ -12,7 +14,7 @@ Record the installed build only after the independent replay passes. Prepare the
 | 01:00 | 01:25 | REVIEW | Select A, then B. Hold on the public role and time. Highlight the warning and excluded state. | “The first reply tells the customer to disable sync. The second says the opposite. A keyword search finds both. Here the warning is excluded and the recommendation needs my decision.” |
 | 01:25 | 01:40 | DENIAL | Switch to the restricted profile. Attempt restore. Return to the owner profile. | “This colleague can open Jira but has no access to these requests. They should see neither the recall details nor its evidence.” |
 | 01:40 | 02:00 | COPY | Open D's evidence and assign the copied page to its editor. Show the outstanding count. | “There's another copy in a runbook. I'll assign it to its editor. Replying to the customer won't change what the next agent reads here.” |
-| 02:00 | 02:35 | DELIVERY | Check the single synthetic recipient and exact text. Approve once. Show the matching public reply and unchanged status in JSM. | “I've checked who will receive the correction and exactly what it says. I'll approve this one reply. Here's the matching public comment. The closed request stayed closed. We can prove posting, but we can't claim the customer read it.” |
+| 02:00 | 02:35 | DELIVERY | Check the recipient and existing replies. Approve the text, post once in JSM and check the public reply in recallOps. | “I checked the recipient and the exact correction. Approval saved the text. I posted it once in Jira, and now I can check the public conversation for that reply.” |
 | 02:35 | 03:05 | RESCAN | Reload the same recall and rescan twice. Show public counts after each pass. Keep D visible. | “One new public reply on A. None on B. I'll reload, run the scan again and repeat it. The counts hold both times. We still have one job left.” |
 | 03:05 | 03:35 | VERIFY | Attempt early closure. In Confluence replace the obsolete line on D, publish and explicitly verify both versions. | “Closure is blocked because the runbook is still wrong. The editor replaces the instruction and publishes. Now we can compare the versions and verify that the old advice is gone.” |
 | 03:35 | 04:00 | CLOSE | Show complete coverage, close and restore the same recall. End with its read-only history. | “We've accounted for each selected record. One correction, one warning left alone and one copy verified. The history shows what changed and why this recall can close.” |
@@ -23,7 +25,7 @@ Choose one verified route before recording. Rehearse it end to end with a fresh 
 
 - **Manual source** · In SOURCE and SCOPE show the reviewer attesting to the two sentences. Omit page pins, space and D. In COPY and VERIFY show the separate document follow-up and the reviewer confirmation. Say “The reviewer supplied the guidance. We did not check Confluence.” Show closure only if the actual record qualifies.
 - **Open-only delivery** · Show the closed request as blocked follow-up, then use a separate fresh J and B recall from the outset for the delivery demonstration. State “The closed request stays with the agent. This correction goes to an open test request.” Use J for the count delta. Never imply A closed successfully in this recall.
-- **Manual delivery** · In DELIVERY show the authorized agent posting the reviewed text once in JSM and the app detecting it on a later read. Say “I posted this in Jira Service Management. The app made zero posts.” Remove the app approval claim.
+- **Manual delivery** · In DELIVERY show the authorized agent posting the reviewed text once in JSM and the app detecting it on a later read. Say “I posted this in Jira Service Management. The app made zero posts.” Distinguish approving text from sending it.
 - **Uncertain or incomplete** · Stop recording. Reconcile the thread without resending. Rehearse a fresh continuous run only after the operator resolves the gap.
 
 **Release check** · Use rights-cleared visuals and audio. Record between 03:45 and 04:15. The destination is public YouTube. Confirm signed-out playback and have a second person compare every count and mode with the independent replay.

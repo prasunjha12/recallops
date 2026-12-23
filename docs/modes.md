@@ -1,4 +1,14 @@
-# P01 operating modes
+# Operating modes
+
+## Standard installation
+
+A fresh site uses Confluence page comparison, self authorship and manual delivery. Reviewers can also enter guidance manually and scan Jira alone. Only the current agent’s public replies count as their advice. Approval records the exact draft. The agent checks the audience and posts in Jira, then checks for the public reply in recallOps.
+
+## Optional delivery on main
+
+An operator must verify the installation, permissions, durable claims and notification policy. A configured exact reply restriction takes precedence over a reporter-only project list. Open-only delivery excludes closed requests. Approved mode still requires human confirmation of the recipient and text. A changed audience, expired preview or uncertain post requires review. See [delivery checks and limits](../evidence/P05/automatic-delivery.md).
+
+## Historical P01 decisions
 
 Person 1 owns the live decisions for [P01](https://github.com/prasunjha12/recallops/issues/4). Contract v1 and synthetic fixture pack v1 apply. Local checks and platform references establish how to run the probes. Publishing a live mode requires evidence from the approved development site.
 
