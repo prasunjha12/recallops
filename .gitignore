@@ -73,3 +73,10 @@ coverage/
 # Local browser replays
 playwright-report/
 test-results/
+
+# Browser session credentials and raw network captures
+playwright/.auth/
+storageState.json
+storage-state.json
+*.har
+*.har.zip

@@ -21,6 +21,12 @@ If dispatch specifies a SHA, use `git switch -c p1/p02 <BASE_SHA>` instead of th
 - Use [v1](contracts/README.md) and injected [fakes](fixtures/README.md). Send interface gaps to your human owner with the failing input, expected output and proposed JSDoc change. Person 1 coordinates revisions through F01. Pause affected consumers and continue independent work.
 - Report blockers at the ticket checkpoint with evidence and the approved fallback. Keep live actions with the authorized operator. Follow the [customer safeguards](AGENTS.md#protect-customers).
 
+## Protect test data
+
+Use synthetic records. Before sharing a screenshot, trace or log, check for account IDs, site names, private links, authorization headers and cookies. Inspect archived files as well as their names. Keep raw captures outside the repository. Use a local copy of `.env.example` for site-specific settings.
+
+If a credential enters Git, alert the maintainers privately and revoke or rotate it. Removing a file in a later commit leaves earlier versions accessible. Check branches, pull requests, issues and attachments before changing repository visibility.
+
 ## Submit for review
 
 Run the ticket check and [full validation](docs/development.md#validation). Include positive and negative assertions. Save sanitized commands, exit codes, counts, expected versus actual behavior and reproduction steps in the ticket report. Identify the base and tested SHA, mode, limitations and any missing checks. Keep credentials, customer data and browser profiles out of Git.
